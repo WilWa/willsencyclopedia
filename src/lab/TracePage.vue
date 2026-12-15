@@ -1,0 +1,371 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import {
+  emptyDrawing,
+  parseDrawing,
+  serializeDrawing,
+  versionIndexAt,
+  type Drawing,
+  type Stroke,
+} from '../draw/drawing'
+import { PEN_SIZE, strokePath } from '../draw/outline'
+import { StrokeRecorder } from '../draw/recorder'
+import { copiesAt } from '../draw/scene'
+import AtomDraft from './AtomDraft.vue'
+import { ATOM_NAME, ATOM_PARTS, ATOM_VERSIONS_PER_PART, ATOM_VIEW_BOX } from './atomScene'
+import { INK_STYLE } from './inkStyle'
+import { animate } from './orbit'
+
+const ART_URL = `/__art/${ATOM_NAME}`
+const LOOP_SECONDS = 8
+const FRAME_SECONDS = 0.125
+const BOIL_EVERY_SECONDS = 0.15
+const ERASE_RADIUS = 6
+const MAX_UNDO = 100
+const PEN_ERASER_BUTTONS = 32
+const MOUSE_PRESSURE = 0.5
+
+const drawing = shallowRef<Drawing>(
+  emptyDrawing(
+    ATOM_PARTS.map((part) => part.name),
+    ATOM_VERSIONS_PER_PART,
+    ATOM_VIEW_BOX,
+  ),
+)
+const partIndex = ref(0)
+const versionIndex = ref(0)
+const frameSeconds = ref(0)
+const draftOpacity = ref(0.35)
+const penSize = ref(PEN_SIZE)
+const previewing = ref(false)
+const previewSeconds = ref(0)
+const status = ref('Loading…')
+const unsaved = ref(false)
+const live = shallowRef<Stroke>()
+const undoStack: Drawing[] = []
+const redoStack: Drawing[] = []
+const canvas = ref<SVGSVGElement>()
+
+const viewBox = ATOM_VIEW_BOX.join(' ')
+const part = computed(() => ATOM_PARTS[partIndex.value])
+const currentVersion = computed(() => drawing.value.parts[partIndex.value]?.versions[versionIndex.value])
+const otherTakes = computed(
+  () => drawing.value.parts[partIndex.value]?.versions.filter((_, index) => index !== versionIndex.value) ?? [],
+)
+const inkOf = (ink: 'ink' | 'accent') => (ink === 'accent' ? INK_STYLE.accent : INK_STYLE.ink)
+
+const preview = computed(() =>
+  ATOM_PARTS.flatMap((scenePart, index) => {
+    const saved = drawing.value.parts[index]
+    const take = saved && versionIndexAt(saved, previewSeconds.value, BOIL_EVERY_SECONDS)
+    const version = take === undefined ? undefined : saved?.versions[take]
+    if (!version) return []
+    const paths = version.strokes.map((stroke) => strokePath(stroke, penSize.value))
+    return copiesAt(scenePart, version, previewSeconds.value).map((offset) => ({
+      offset,
+      paths,
+      fill: inkOf(scenePart.ink),
+    }))
+  }),
+)
+
+function change(edit: (next: Drawing) => void): void {
+  undoStack.push(drawing.value)
+  if (undoStack.length > MAX_UNDO) undoStack.shift()
+  redoStack.length = 0
+  const next = structuredClone(drawing.value)
+  edit(next)
+  drawing.value = next
+  unsaved.value = true
+}
+
+function undo(): void {
+  const previous = undoStack.pop()
+  if (!previous) return
+  redoStack.push(drawing.value)
+  drawing.value = previous
+  unsaved.value = true
+}
+
+function redo(): void {
+  const next = redoStack.pop()
+  if (!next) return
+  undoStack.push(drawing.value)
+  drawing.value = next
+  unsaved.value = true
+}
+
+function toCanvas(event: PointerEvent): { x: number; y: number } {
+  const matrix = canvas.value?.getScreenCTM()?.inverse()
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix)
+  return { x: point.x, y: point.y }
+}
+
+const isEraser = (event: PointerEvent) => (event.buttons & PEN_ERASER_BUTTONS) !== 0
+const pressureOf = (event: PointerEvent) => (event.pointerType === 'pen' ? event.pressure : MOUSE_PRESSURE)
+
+let recorder: StrokeRecorder | undefined
+let erasing = false
+
+function eraseNear(event: PointerEvent): void {
+  const { x, y } = toCanvas(event)
+  const strokes = currentVersion.value?.strokes ?? []
+  const hit = strokes.findIndex((stroke) =>
+    stroke.points.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < ERASE_RADIUS ** 2),
+  )
+  if (hit < 0) return
+  change((next) => next.parts[partIndex.value]?.versions[versionIndex.value]?.strokes.splice(hit, 1))
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (event.pointerType === 'touch' || previewing.value) return
+  canvas.value?.setPointerCapture(event.pointerId)
+  if (isEraser(event)) {
+    erasing = true
+    eraseNear(event)
+    return
+  }
+  recorder = new StrokeRecorder(event.timeStamp)
+  const { x, y } = toCanvas(event)
+  recorder.add(x, y, pressureOf(event), event.timeStamp)
+  live.value = recorder.finish()
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (erasing) return eraseNear(event)
+  if (!recorder) return
+  for (const sample of event.getCoalescedEvents?.() ?? [event]) {
+    const { x, y } = toCanvas(sample)
+    recorder.add(x, y, pressureOf(sample), sample.timeStamp)
+  }
+  live.value = recorder.finish()
+}
+
+function onPointerUp(): void {
+  erasing = false
+  if (!recorder) return
+  const stroke = recorder.finish()
+  recorder = undefined
+  live.value = undefined
+  change((next) => {
+    const version = next.parts[partIndex.value]?.versions[versionIndex.value]
+    if (!version) return
+    if (version.strokes.length === 0) version.drawnAt = frameSeconds.value
+    version.strokes.push(stroke)
+  })
+}
+
+function stepFrame(direction: number): void {
+  frameSeconds.value = (frameSeconds.value + direction * FRAME_SECONDS + LOOP_SECONDS) % LOOP_SECONDS
+}
+
+async function load(): Promise<void> {
+  const response = await fetch(ART_URL)
+  if (response.status === 404) {
+    status.value = 'New drawing'
+    return
+  }
+  const loaded = response.ok ? parseDrawing(await response.text()) : undefined
+  if (loaded) drawing.value = loaded
+  status.value = loaded ? 'Loaded' : `Could not load (${response.status})`
+}
+
+async function save(): Promise<void> {
+  status.value = 'Saving…'
+  const response = await fetch(ART_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: serializeDrawing(drawing.value),
+  })
+  unsaved.value = !response.ok
+  status.value = response.ok ? `Saved ${new Date().toLocaleTimeString()}` : `Save failed (${response.status})`
+}
+
+function onKey(event: KeyboardEvent): void {
+  const command = event.ctrlKey || event.metaKey
+  if (command && event.key.toLowerCase() === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) redo()
+    else undo()
+  } else if (command && event.key.toLowerCase() === 'y') {
+    event.preventDefault()
+    redo()
+  } else if (command && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    void save()
+  }
+}
+
+let stopPreview = () => undefined as void
+
+function togglePreview(): void {
+  previewing.value = !previewing.value
+  stopPreview()
+  if (previewing.value)
+    stopPreview = animate((seconds) => {
+      previewSeconds.value = seconds
+    })
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKey)
+  void load()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  stopPreview()
+})
+</script>
+
+<template>
+  <div class="trace">
+    <aside>
+      <fieldset>
+        <legend>Part</legend>
+        <label v-for="(scenePart, index) in ATOM_PARTS" :key="scenePart.name">
+          <input v-model="partIndex" type="radio" name="part" :value="index" />
+          {{ scenePart.label }}
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Take (draw 2–3 for the wobble)</legend>
+        <div class="row">
+          <button
+            v-for="(version, index) in drawing.parts[partIndex]?.versions ?? []"
+            :key="index"
+            :aria-pressed="index === versionIndex"
+            @click="versionIndex = index"
+          >
+            {{ index + 1 }}{{ version.strokes.length ? '' : ' (empty)' }}
+          </button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Line</legend>
+        <label
+          >Thickness {{ penSize.toFixed(2) }} <input v-model.number="penSize" type="range" min="1" max="5" step="0.25"
+        /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Draft underneath</legend>
+        <label>Faintness <input v-model.number="draftOpacity" type="range" min="0" max="1" step="0.05" /></label>
+        <div class="row">
+          <button aria-label="Previous frame" @click="stepFrame(-1)">◀</button>
+          <span>{{ frameSeconds.toFixed(3) }} s</span>
+          <button aria-label="Next frame" @click="stepFrame(1)">▶</button>
+        </div>
+      </fieldset>
+      <div class="row">
+        <button @click="undo">Undo</button>
+        <button @click="redo">Redo</button>
+      </div>
+      <div class="row">
+        <button class="primary" @click="save">Save</button>
+        <button :aria-pressed="previewing" @click="togglePreview">{{ previewing ? 'Stop preview' : 'Preview' }}</button>
+      </div>
+      <p class="status">{{ status }}{{ unsaved ? ' · unsaved changes' : '' }}</p>
+      <p class="hint">Pen draws, the pen's eraser end erases a stroke. Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save.</p>
+    </aside>
+    <svg
+      ref="canvas"
+      class="canvas"
+      :viewBox="viewBox"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
+    >
+      <rect
+        :x="ATOM_VIEW_BOX[0]"
+        :y="ATOM_VIEW_BOX[1]"
+        :width="ATOM_VIEW_BOX[2]"
+        :height="ATOM_VIEW_BOX[3]"
+        :fill="INK_STYLE.paper"
+      />
+      <template v-if="previewing">
+        <g
+          v-for="(copy, index) in preview"
+          :key="index"
+          :transform="`translate(${copy.offset.x} ${copy.offset.y})`"
+          :fill="copy.fill"
+        >
+          <path v-for="(d, strokeIndex) in copy.paths" :key="strokeIndex" :d="d" />
+        </g>
+      </template>
+      <template v-else>
+        <g :opacity="draftOpacity" pointer-events="none"><AtomDraft :seconds="frameSeconds" /></g>
+        <g
+          v-for="(take, index) in otherTakes"
+          :key="`o${index}`"
+          opacity="0.15"
+          :fill="INK_STYLE.ink"
+          pointer-events="none"
+        >
+          <path v-for="(stroke, strokeIndex) in take.strokes" :key="strokeIndex" :d="strokePath(stroke, penSize)" />
+        </g>
+        <g :fill="inkOf(part?.ink ?? 'ink')">
+          <path
+            v-for="(stroke, index) in currentVersion?.strokes ?? []"
+            :key="index"
+            :d="strokePath(stroke, penSize)"
+          />
+          <path v-if="live" :d="strokePath(live, penSize)" />
+        </g>
+      </template>
+    </svg>
+  </div>
+</template>
+
+<style scoped>
+.trace {
+  display: grid;
+  user-select: none;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+aside {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+fieldset {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+label {
+  display: block;
+  padding: 3px 0;
+}
+.row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+button {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  padding: 6px 12px;
+  min-height: 36px;
+}
+button[aria-pressed='true'],
+button.primary {
+  background: var(--vp-c-brand-1);
+  color: var(--vp-c-white);
+}
+.status,
+.hint {
+  margin: 0;
+  color: var(--vp-c-text-2);
+}
+.canvas {
+  width: 100%;
+  /* The whole drawing stays on screen, so the pen never has to scroll. */
+  max-height: calc(100vh - 120px);
+  touch-action: none;
+  border-radius: 6px;
+  cursor: crosshair;
+}
+</style>
