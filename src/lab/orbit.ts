@@ -25,7 +25,8 @@ export function animate(draw: (seconds: number) => void): () => void {
   }
   const start = performance.now()
   let frame = requestAnimationFrame(function tick(now) {
-    draw((now - start) / 1000)
+    // The first frame's timestamp can come from just before start; time never runs backwards from zero.
+    draw(Math.max(0, (now - start) / 1000))
     frame = requestAnimationFrame(tick)
   })
   return () => cancelAnimationFrame(frame)
