@@ -16,8 +16,9 @@ const props = withDefaults(
     spin?: number
     highlightOuter?: boolean
     boilSeed?: number
+    nucleusRadius?: number
   }>(),
-  { arrived: undefined, landing: 1, spin: 0, highlightOuter: false, boilSeed: 1 },
+  { arrived: undefined, landing: 1, spin: 0, highlightOuter: false, boilSeed: 1, nucleusRadius: NUCLEUS_RADIUS },
 )
 
 // Tipped a little toward the viewer, so the shells read as round and electrons pass in front and behind.
@@ -116,7 +117,12 @@ const shellInk = (shell: number) =>
         :stroke-width="HAZE_DOT"
         :opacity="HAZE_OPACITY"
       />
-      <circle :r="NUCLEUS_RADIUS" :fill="INK_STYLE.paper" :stroke="INK_STYLE.ink" stroke-width="2.4" />
+      <circle
+        :r="nucleusRadius"
+        :fill="INK_STYLE.paper"
+        :stroke="INK_STYLE.ink"
+        :stroke-width="Math.min(2.4, nucleusRadius / 2)"
+      />
       <circle
         v-for="electron in inFront"
         :key="`f${electron.x}${electron.y}`"
@@ -126,7 +132,9 @@ const shellInk = (shell: number) =>
         :fill="electron.fill"
       />
     </g>
-    <text class="symbol" y="7" text-anchor="middle" :fill="INK_STYLE.ink">{{ symbol }}</text>
+    <text v-if="nucleusRadius >= NUCLEUS_RADIUS" class="symbol" y="7" text-anchor="middle" :fill="INK_STYLE.ink">{{
+      symbol
+    }}</text>
   </g>
 </template>
 
