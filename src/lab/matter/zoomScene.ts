@@ -1,0 +1,116 @@
+import type { ViewBox } from '../../draw/drawing'
+import type { Placement, ScenePart } from '../../draw/scene'
+import { GRAPHITE_BOND_NM, GRAPHITE_LAYER_NM, ZOOM_STEPS, graphiteLayer } from './scale'
+
+export const ZOOM_NAME = 'zoom'
+export const ZOOM_VERSIONS_PER_PART = 3
+// Each zoom step is drawn with its field of view this many units wide.
+export const FIELD_UNITS = 300
+export const ZOOM_VIEW_BOX: ViewBox = [-FIELD_UNITS / 2, -FIELD_UNITS / 2, FIELD_UNITS, FIELD_UNITS]
+
+const HOLD_SECONDS = 1.8
+const ZOOM_SECONDS = 1.4
+const FINAL_HOLD_SECONDS = 3
+const LAST_STEP = ZOOM_STEPS.length - 1
+export const ZOOM_CYCLE_SECONDS = LAST_STEP * (HOLD_SECONDS + ZOOM_SECONDS) + FINAL_HOLD_SECONDS
+const FADE_IN = [0.1, 0.35]
+const FADE_OUT = [3, 9]
+
+/** How many tens of times we have zoomed in so far, 0 to 6. */
+export function zoomAt(seconds: number): number {
+  const inCycle = seconds % ZOOM_CYCLE_SECONDS
+  const stepLength = HOLD_SECONDS + ZOOM_SECONDS
+  const step = Math.min(LAST_STEP, Math.floor(inCycle / stepLength))
+  if (step === LAST_STEP) return LAST_STEP
+  const moving = Math.max(0, inCycle - step * stepLength - HOLD_SECONDS) / ZOOM_SECONDS
+  const eased = moving < 0.5 ? 2 * moving * moving : 1 - (-2 * moving + 2) ** 2 / 2
+  return step + eased
+}
+
+function ramp(value: number, [from, to]: number[]): number {
+  return Math.min(1, Math.max(0, (value - from!) / (to! - from!)))
+}
+
+/** How big and how visible a zoom step's drawing is at a given zoom. */
+export function stepLook(step: number, zoom: number): { scale: number; opacity: number } {
+  const scale = 10 ** (zoom - step)
+  return { scale, opacity: ramp(scale, FADE_IN) * (1 - ramp(scale, FADE_OUT)) }
+}
+
+export const fibres = [-110, -60, -5, 45, 100].map((offset, index) => {
+  const wave = (x: number) => offset + 14 * Math.sin(x / 40 + index * 1.7)
+  const edge = (shift: number) =>
+    Array.from({ length: 13 }, (_, i) => -180 + i * 30)
+      .map((x, i) => `${i === 0 ? 'M' : 'L'}${x} ${(wave(x) + shift).toFixed(1)}`)
+      .join('')
+  return { top: edge(-11), bottom: edge(11) }
+})
+export const flake = 'M-120 -40 L-70 -105 L35 -118 L118 -62 L128 28 L70 104 L-40 112 L-112 60 Z'
+export const terraces = Array.from({ length: 9 }, (_, i) => -100 + i * 25)
+// True spacing at 100 nm would be 300 lines; one line stands for every ten layers.
+const LAYERS_PER_LINE = 10
+const lineSpacingAt100nm = ((GRAPHITE_LAYER_NM * LAYERS_PER_LINE) / 100) * FIELD_UNITS
+export const fineLayers = Array.from(
+  { length: Math.floor(FIELD_UNITS / lineSpacingAt100nm) + 1 },
+  (_, i) => -FIELD_UNITS / 2 + i * lineSpacingAt100nm,
+)
+const unitsPerNmAt10 = FIELD_UNITS / 10
+export const atomRows: Placement[] = Array.from({ length: Math.floor(10 / GRAPHITE_LAYER_NM) }, (_, row) => {
+  const y = -FIELD_UNITS / 2 + (row + 0.5) * GRAPHITE_LAYER_NM * unitsPerNmAt10
+  const across = GRAPHITE_BOND_NM * Math.sqrt(3) * unitsPerNmAt10
+  const shift = row % 2 === 0 ? 0 : across / 2
+  return Array.from({ length: Math.floor(FIELD_UNITS / across) }, (_, i) => ({
+    x: -FIELD_UNITS / 2 + shift + i * across,
+    y,
+  }))
+}).flat()
+const unitsPerNmAt1 = FIELD_UNITS / 1
+export const lattice: Placement[] = graphiteLayer(1.1).map(({ x, y }) => ({
+  x: x * unitsPerNmAt1,
+  y: y * unitsPerNmAt1,
+}))
+const bondUnits = GRAPHITE_BOND_NM * unitsPerNmAt1
+export const bonds = lattice.flatMap((a, i) =>
+  lattice
+    .slice(i + 1)
+    .filter((b) => Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - bondUnits) < 1)
+    .map((b) => ({ a, b })),
+)
+
+export const ATOM_DOT_RADIUS = 2.6
+export const CARBON_RADIUS = 12
+// A single atom is tiny in its step, so it is traced close up.
+const closeUp = (radius: number): ViewBox => [-radius * 4, -radius * 4, radius * 8, radius * 8]
+
+export type ZoomPartName = 'pencil' | 'fibres' | 'flake' | 'edge' | 'layers' | 'atom' | 'net' | 'carbon'
+
+function stepPart(
+  name: ZoomPartName,
+  label: string,
+  step: number,
+  spots: Placement[] = [{ x: 0, y: 0 }],
+  traceViewBox?: ViewBox,
+): ScenePart {
+  return {
+    name,
+    label,
+    ink: 'ink',
+    tracedAt: { x: 0, y: 0 },
+    traceViewBox,
+    placementsAt: (seconds) => {
+      const look = stepLook(step, zoomAt(seconds))
+      return spots.map(({ x, y }) => ({ x, y, ...look }))
+    },
+  }
+}
+
+export const ZOOM_PARTS: ScenePart[] = [
+  stepPart('pencil', '1 mm: pencil tip on paper', 0),
+  stepPart('fibres', '100 µm: graphite on paper fibres', 1),
+  stepPart('flake', '10 µm: one flake', 2),
+  stepPart('edge', '1 µm: the flake’s edge', 3),
+  stepPart('layers', '100 nm: layers like pages', 4),
+  stepPart('atom', '10 nm: one atom (copied into the rows)', 5, atomRows, closeUp(ATOM_DOT_RADIUS)),
+  stepPart('net', '1 nm: the hexagon net', 6),
+  stepPart('carbon', '1 nm: one carbon atom (copied onto each corner)', 6, lattice, closeUp(CARBON_RADIUS)),
+]

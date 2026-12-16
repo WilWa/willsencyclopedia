@@ -3,7 +3,9 @@ import { computed } from 'vue'
 import { INK_STYLE } from './inkStyle'
 import { electronAt, ORBITS } from './orbit'
 
-const props = defineProps<{ seconds: number; boilSeed?: number }>()
+// With `only` set to a part's name, just that part is drawn, as the tracing page shows it.
+const props = defineProps<{ seconds: number; boilSeed?: number; only?: string }>()
+const shows = (name: string) => props.only === undefined || props.only === name
 
 const TRAIL_POINTS = 18
 const TRAIL_STEP_SECONDS = 1 / 60
@@ -19,8 +21,13 @@ const NUCLEUS = [
 ]
 
 const filterId = `ink-wobble-${Math.random().toString(36).slice(2)}`
+const orbits = computed(() =>
+  ORBITS.map((orbit, index) => ({ orbit, index })).filter(({ index }) => shows(`orbit-${index + 1}`)),
+)
+// The electron is traced once and copied, so tracing shows only the first.
+const electronCount = computed(() => (props.only === undefined ? ORBITS.length : props.only === 'electron' ? 1 : 0))
 const electrons = computed(() =>
-  ORBITS.map((orbit) => ({
+  ORBITS.slice(0, electronCount.value).map((orbit) => ({
     head: electronAt(orbit, props.seconds),
     trail: Array.from({ length: TRAIL_POINTS }, (_, step) =>
       electronAt(orbit, props.seconds - (TRAIL_POINTS - 1 - step) * TRAIL_STEP_SECONDS),
@@ -41,7 +48,7 @@ const electrons = computed(() =>
     </defs>
     <g :filter="`url(#${filterId})`" fill="none" :stroke="INK_STYLE.ink" stroke-linecap="round" stroke-linejoin="round">
       <ellipse
-        v-for="(orbit, index) in ORBITS"
+        v-for="{ orbit, index } in orbits"
         :key="index"
         :rx="orbit.radiusX"
         :ry="orbit.radiusY"
@@ -49,7 +56,7 @@ const electrons = computed(() =>
         stroke-width="1.8"
       />
       <circle
-        v-for="(particle, index) in NUCLEUS"
+        v-for="(particle, index) in shows('nucleus') ? NUCLEUS : []"
         :key="`n${index}`"
         :cx="particle.x * NUCLEUS_SCALE"
         :cy="particle.y * NUCLEUS_SCALE"
@@ -58,7 +65,7 @@ const electrons = computed(() =>
         :fill="particle.filled ? INK_STYLE.ink : INK_STYLE.paper"
       />
       <polyline
-        v-for="(electron, index) in electrons"
+        v-for="(electron, index) in only === undefined ? electrons : []"
         :key="`t${index}`"
         :points="electron.trail"
         :stroke="INK_STYLE.accent"
