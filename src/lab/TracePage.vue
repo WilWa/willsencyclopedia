@@ -10,14 +10,14 @@ import {
 } from '../draw/drawing'
 import { PEN_SIZE, strokePath } from '../draw/outline'
 import { StrokeRecorder } from '../draw/recorder'
-import { copiesAt } from '../draw/scene'
-import AtomDraft from './AtomDraft.vue'
-import { ATOM_NAME, ATOM_PARTS, ATOM_VERSIONS_PER_PART, ATOM_VIEW_BOX } from './atomScene'
+import { copiesAt, penScaleOf } from '../draw/scene'
 import { INK_STYLE } from './inkStyle'
 import { animate } from './orbit'
+import type { TraceScene } from './traceScenes'
 
-const ART_URL = `/__art/${ATOM_NAME}`
-const LOOP_SECONDS = 8
+const props = defineProps<{ scene: TraceScene }>()
+
+const ART_URL = `/__art/${props.scene.name}`
 const FRAME_SECONDS = 0.125
 const BOIL_EVERY_SECONDS = 0.15
 const ERASE_RADIUS = 6
@@ -27,9 +27,9 @@ const MOUSE_PRESSURE = 0.5
 
 const drawing = shallowRef<Drawing>(
   emptyDrawing(
-    ATOM_PARTS.map((part) => part.name),
-    ATOM_VERSIONS_PER_PART,
-    ATOM_VIEW_BOX,
+    props.scene.parts.map((part) => part.name),
+    props.scene.versionsPerPart,
+    props.scene.viewBox,
   ),
 )
 const partIndex = ref(0)
@@ -46,8 +46,11 @@ const undoStack: Drawing[] = []
 const redoStack: Drawing[] = []
 const canvas = ref<SVGSVGElement>()
 
-const viewBox = ATOM_VIEW_BOX.join(' ')
-const part = computed(() => ATOM_PARTS[partIndex.value])
+const part = computed(() => props.scene.parts[partIndex.value])
+const shownBox = computed(() => (previewing.value ? undefined : part.value?.traceViewBox) ?? props.scene.viewBox)
+const viewBox = computed(() => shownBox.value.join(' '))
+const penScale = computed(() => (part.value ? penScaleOf(part.value, props.scene.viewBox) : 1))
+const tracePen = computed(() => penSize.value * penScale.value)
 const currentVersion = computed(() => drawing.value.parts[partIndex.value]?.versions[versionIndex.value])
 const otherTakes = computed(
   () => drawing.value.parts[partIndex.value]?.versions.filter((_, index) => index !== versionIndex.value) ?? [],
@@ -55,17 +58,16 @@ const otherTakes = computed(
 const inkOf = (ink: 'ink' | 'accent') => (ink === 'accent' ? INK_STYLE.accent : INK_STYLE.ink)
 
 const preview = computed(() =>
-  ATOM_PARTS.flatMap((scenePart, index) => {
+  props.scene.parts.flatMap((scenePart, index) => {
     const saved = drawing.value.parts[index]
     const take = saved && versionIndexAt(saved, previewSeconds.value, BOIL_EVERY_SECONDS)
     const version = take === undefined ? undefined : saved?.versions[take]
     if (!version) return []
-    const paths = version.strokes.map((stroke) => strokePath(stroke, penSize.value))
-    return copiesAt(scenePart, version, previewSeconds.value).map((offset) => ({
-      offset,
-      paths,
-      fill: inkOf(scenePart.ink),
-    }))
+    const pen = penSize.value * penScaleOf(scenePart, props.scene.viewBox)
+    const paths = version.strokes.map((stroke) => strokePath(stroke, pen))
+    return copiesAt(scenePart, version, previewSeconds.value)
+      .filter((copy) => (copy.opacity ?? 1) > 0)
+      .map((copy) => ({ copy, paths, fill: inkOf(scenePart.ink) }))
   }),
 )
 
@@ -111,7 +113,7 @@ function eraseNear(event: PointerEvent): void {
   const { x, y } = toCanvas(event)
   const strokes = currentVersion.value?.strokes ?? []
   const hit = strokes.findIndex((stroke) =>
-    stroke.points.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < ERASE_RADIUS ** 2),
+    stroke.points.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < (ERASE_RADIUS * penScale.value) ** 2),
   )
   if (hit < 0) return
   change((next) => next.parts[partIndex.value]?.versions[versionIndex.value]?.strokes.splice(hit, 1))
@@ -156,7 +158,8 @@ function onPointerUp(): void {
 }
 
 function stepFrame(direction: number): void {
-  frameSeconds.value = (frameSeconds.value + direction * FRAME_SECONDS + LOOP_SECONDS) % LOOP_SECONDS
+  const loop = props.scene.loopSeconds ?? 0
+  if (loop > 0) frameSeconds.value = (frameSeconds.value + direction * FRAME_SECONDS + loop) % loop
 }
 
 async function load(): Promise<void> {
@@ -222,7 +225,7 @@ onBeforeUnmount(() => {
     <aside>
       <fieldset>
         <legend>Part</legend>
-        <label v-for="(scenePart, index) in ATOM_PARTS" :key="scenePart.name">
+        <label v-for="(scenePart, index) in scene.parts" :key="scenePart.name">
           <input v-model="partIndex" type="radio" name="part" :value="index" />
           {{ scenePart.label }}
         </label>
@@ -249,7 +252,7 @@ onBeforeUnmount(() => {
       <fieldset>
         <legend>Draft underneath</legend>
         <label>Faintness <input v-model.number="draftOpacity" type="range" min="0" max="1" step="0.05" /></label>
-        <div class="row">
+        <div v-if="scene.loopSeconds" class="row">
           <button aria-label="Previous frame" @click="stepFrame(-1)">◀</button>
           <span>{{ frameSeconds.toFixed(3) }} s</span>
           <button aria-label="Next frame" @click="stepFrame(1)">▶</button>
@@ -275,25 +278,22 @@ onBeforeUnmount(() => {
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
     >
-      <rect
-        :x="ATOM_VIEW_BOX[0]"
-        :y="ATOM_VIEW_BOX[1]"
-        :width="ATOM_VIEW_BOX[2]"
-        :height="ATOM_VIEW_BOX[3]"
-        :fill="INK_STYLE.paper"
-      />
+      <rect :x="shownBox[0]" :y="shownBox[1]" :width="shownBox[2]" :height="shownBox[3]" :fill="INK_STYLE.paper" />
       <template v-if="previewing">
         <g
-          v-for="(copy, index) in preview"
+          v-for="(shown, index) in preview"
           :key="index"
-          :transform="`translate(${copy.offset.x} ${copy.offset.y})`"
-          :fill="copy.fill"
+          :transform="`scale(${shown.copy.scale ?? 1}) translate(${shown.copy.x} ${shown.copy.y})`"
+          :opacity="shown.copy.opacity"
+          :fill="shown.fill"
         >
-          <path v-for="(d, strokeIndex) in copy.paths" :key="strokeIndex" :d="d" />
+          <path v-for="(d, strokeIndex) in shown.paths" :key="strokeIndex" :d="d" />
         </g>
       </template>
       <template v-else>
-        <g :opacity="draftOpacity" pointer-events="none"><AtomDraft :seconds="frameSeconds" /></g>
+        <g :opacity="draftOpacity" pointer-events="none">
+          <component :is="scene.guide" :only="part?.name" :seconds="frameSeconds" />
+        </g>
         <g
           v-for="(take, index) in otherTakes"
           :key="`o${index}`"
@@ -301,15 +301,15 @@ onBeforeUnmount(() => {
           :fill="INK_STYLE.ink"
           pointer-events="none"
         >
-          <path v-for="(stroke, strokeIndex) in take.strokes" :key="strokeIndex" :d="strokePath(stroke, penSize)" />
+          <path v-for="(stroke, strokeIndex) in take.strokes" :key="strokeIndex" :d="strokePath(stroke, tracePen)" />
         </g>
         <g :fill="inkOf(part?.ink ?? 'ink')">
           <path
             v-for="(stroke, index) in currentVersion?.strokes ?? []"
             :key="index"
-            :d="strokePath(stroke, penSize)"
+            :d="strokePath(stroke, tracePen)"
           />
-          <path v-if="live" :d="strokePath(live, penSize)" />
+          <path v-if="live" :d="strokePath(live, tracePen)" />
         </g>
       </template>
     </svg>

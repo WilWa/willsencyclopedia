@@ -1,10 +1,12 @@
-import type { Version } from './drawing'
+import type { ViewBox, Version } from './drawing'
 
 export type Ink = 'ink' | 'accent'
 
 export interface Placement {
   x: number
   y: number
+  scale?: number
+  opacity?: number
 }
 
 /** A drawable thing in a scene, and where each copy of it sits at a given time. */
@@ -13,6 +15,10 @@ export interface ScenePart {
   label: string
   ink: Ink
   placementsAt(seconds: number): Placement[]
+  /** Where the part is traced, when not where its first copy was at the time. */
+  tracedAt?: Placement
+  /** A close-up to trace in, for a part too small to trace in the whole scene. */
+  traceViewBox?: ViewBox
 }
 
 /**
@@ -20,6 +26,15 @@ export interface ScenePart {
  * so each copy moves by how far its place has moved since then.
  */
 export function copiesAt(part: ScenePart, version: Version, seconds: number): Placement[] {
-  const origin = part.placementsAt(version.drawnAt)[0] ?? { x: 0, y: 0 }
-  return part.placementsAt(seconds).map(({ x, y }) => ({ x: x - origin.x, y: y - origin.y }))
+  const origin = part.tracedAt ?? part.placementsAt(version.drawnAt)[0] ?? { x: 0, y: 0 }
+  return part.placementsAt(seconds).map((placement) => ({
+    ...placement,
+    x: placement.x - origin.x,
+    y: placement.y - origin.y,
+  }))
+}
+
+/** How much thinner the pen draws in a close-up, so a traced line keeps its weight in the scene. */
+export function penScaleOf(part: ScenePart, sceneViewBox: ViewBox): number {
+  return part.traceViewBox ? part.traceViewBox[2] / sceneViewBox[2] : 1
 }
