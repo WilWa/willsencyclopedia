@@ -41,6 +41,15 @@ describe('Issue #19: tracing step 1', () => {
   })
 })
 
+describe('Issue #26: graphite smear', () => {
+  it('ZOOM_PARTS_Smear_ComesRightAfterTheFibresAtTheSameStep', () => {
+    const names = ZOOM_PARTS.map((part) => part.name)
+
+    expect(names.indexOf('smear')).toBe(names.indexOf('fibres') + 1)
+    expect(partNamed('smear').placementsAt(0)).toEqual(partNamed('fibres').placementsAt(0))
+  })
+})
+
 describe('Issue #22: the honeycomb from one fork', () => {
   const bondKey = (a: { x: number; y: number }, b: { x: number; y: number }) =>
     [a, b]

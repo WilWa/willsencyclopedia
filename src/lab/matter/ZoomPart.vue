@@ -7,6 +7,7 @@ import {
   fineLayers,
   flake,
   forkArms,
+  smearStreaks,
   terraces,
   type ZoomPartName,
 } from './zoomScene'
@@ -25,8 +26,9 @@ defineProps<{ part: ZoomPartName }>()
       <path :d="fibre.top" />
       <path :d="fibre.bottom" />
     </g>
-    <ellipse rx="70" ry="45" :fill="INK_STYLE.ink" fill-opacity="0.18" stroke="none" />
-    <ellipse rx="18" ry="13" :fill="INK_STYLE.ink" fill-opacity="0.35" stroke="none" />
+  </template>
+  <template v-else-if="part === 'smear'">
+    <path v-for="(streak, i) in smearStreaks" :key="i" :d="streak" stroke-width="3" />
   </template>
   <template v-else-if="part === 'flake'">
     <path :d="flake" :fill="INK_STYLE.ink" fill-opacity="0.12" />

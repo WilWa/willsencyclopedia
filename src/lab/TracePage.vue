@@ -273,6 +273,7 @@ onBeforeUnmount(() => {
       ref="canvas"
       class="canvas"
       :viewBox="viewBox"
+      :style="{ aspectRatio: `${shownBox[2]} / ${shownBox[3]}` }"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
@@ -362,7 +363,10 @@ button.primary {
   color: var(--vp-c-text-2);
 }
 .canvas {
-  width: 100%;
+  display: block;
+  margin-inline: auto;
+  width: auto;
+  max-width: 100%;
   /* The whole drawing stays on screen, so the pen never has to scroll. */
   max-height: calc(100vh - 120px);
   touch-action: none;
