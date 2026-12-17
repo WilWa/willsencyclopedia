@@ -13,7 +13,7 @@ import {
 import { PEN_SIZE, strokePath } from '../draw/outline'
 import { StrokeRecorder } from '../draw/recorder'
 import { copiesAt, penScaleOf } from '../draw/scene'
-import { shuffledStrokes } from '../draw/shuffle'
+import { filledRows, shuffledStrokes } from '../draw/shuffle'
 import { INK_STYLE } from './inkStyle'
 import { animate } from './orbit'
 import type { TraceScene } from './traceScenes'
@@ -63,7 +63,8 @@ const preview = computed(() =>
     if (!version) return []
     const pen = penSize.value * penScaleOf(scenePart, props.scene.viewBox)
     const frame = Math.floor(previewSeconds.value / BOIL_EVERY_SECONDS)
-    const strokes = saved && drawnTakes(saved) === 1 ? shuffledStrokes(version.strokes, frame) : version.strokes
+    const drawn = scenePart.rows ? filledRows(version.strokes, scenePart.rows) : version.strokes
+    const strokes = saved && drawnTakes(saved) === 1 ? shuffledStrokes(drawn, frame) : drawn
     const paths = strokes.map((stroke) => strokePath(stroke, pen))
     return copiesAt(scenePart, version, previewSeconds.value)
       .filter((copy) => (copy.opacity ?? 1) > 0)

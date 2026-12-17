@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Point, Stroke } from './drawing'
-import { shuffledStrokes } from './shuffle'
+import { filledRows, shuffledStrokes } from './shuffle'
 
 const line = (fromX: number, fromY: number, toX: number, toY: number): Stroke => ({
   points: Array.from({ length: 5 }, (_, i): Point => [
@@ -42,5 +42,25 @@ describe('Issue #22: shuffled strokes', () => {
     const upright = shuffledStrokes(mixed, 2)[1]!
 
     expect(Math.abs(upright.points[0]![0] - upright.points[4]![0])).toBeLessThan(1)
+  })
+})
+
+describe('Issue #29: repeating drawn lines down the rows', () => {
+  const drawnLines = [line(-100, -20, 100, -20), line(-100, -10, 100, -10)]
+
+  it('filledRows_MoreRowsThanLines_FillsEveryRow', () => {
+    const rows = [-20, -10, 0, 10, 20]
+
+    expect(filledRows(drawnLines, rows).map((stroke) => middle(stroke)[1])).toEqual(rows)
+  })
+
+  it('filledRows_RepeatsTheLinesInOrder', () => {
+    const filled = filledRows(drawnLines, [0, 10, 20])
+
+    expect(filled[2]!.points.map(([x]) => x)).toEqual(drawnLines[0]!.points.map(([x]) => x))
+  })
+
+  it('filledRows_NoLines_DrawsNothing', () => {
+    expect(filledRows([], [0, 10])).toEqual([])
   })
 })

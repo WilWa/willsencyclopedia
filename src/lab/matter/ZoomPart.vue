@@ -16,8 +16,8 @@ defineProps<{ part: ZoomPartName }>()
 </script>
 
 <template>
-  <template v-if="part === 'pencil'">
-    <line x1="-160" y1="0" x2="160" y2="0" />
+  <line v-if="part === 'paper'" x1="-160" y1="0" x2="160" y2="0" />
+  <template v-else-if="part === 'pencil'">
     <path d="M-150 -260 L0 0 L95 -260" :fill="INK_STYLE.paper" />
     <path d="M-38 -66 L0 0 L24 -66 Z" :fill="INK_STYLE.ink" fill-opacity="0.55" />
   </template>
