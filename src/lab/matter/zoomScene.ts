@@ -37,13 +37,39 @@ export function stepLook(step: number, zoom: number): { scale: number; opacity: 
   return { scale, opacity: ramp(scale, FADE_IN) * (1 - ramp(scale, FADE_OUT)) }
 }
 
-export const fibres = [-110, -60, -5, 45, 100].map((offset, index) => {
-  const wave = (x: number) => offset + 14 * Math.sin(x / 40 + index * 1.7)
+const fibreCentre = (offset: number, index: number) => (x: number) => offset + 14 * Math.sin(x / 40 + index * 1.7)
+const FIBRE_OFFSETS = [-110, -60, -5, 45, 100]
+export const fibres = FIBRE_OFFSETS.map((offset, index) => {
+  const wave = fibreCentre(offset, index)
   const edge = (shift: number) =>
     Array.from({ length: 13 }, (_, i) => -180 + i * 30)
       .map((x, i) => `${i === 0 ? 'M' : 'L'}${x} ${(wave(x) + shift).toFixed(1)}`)
       .join('')
   return { top: edge(-11), bottom: edge(11) }
+})
+// Graphite rubs onto the tops of the fibres in streaks along the pencil's path: dense in the middle of the line, sparse at its edges.
+const STREAK_LENGTH = 14
+const STREAK_STEP = 18
+const STREAK_LANES = [-5, 0, 5]
+const SMEAR_HALF_WIDTH = 130
+const SMEAR_HALF_HEIGHT = 85
+const noise = (x: number, y: number) => Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
+export const smearStreaks = FIBRE_OFFSETS.flatMap((offset, index) => {
+  const wave = fibreCentre(offset, index)
+  return STREAK_LANES.flatMap((lane) => {
+    const streaks: string[] = []
+    for (let x = -SMEAR_HALF_WIDTH; x < SMEAR_HALF_WIDTH; x += STREAK_STEP) {
+      const start = x + noise(x, lane + index) * STREAK_STEP
+      const fromMiddle = (start / SMEAR_HALF_WIDTH) ** 2 + (wave(start) / SMEAR_HALF_HEIGHT) ** 2
+      if (noise(start, index) < fromMiddle) continue
+      const points = [0, 0.5, 1].map((t) => {
+        const px = start + t * STREAK_LENGTH
+        return `${px.toFixed(1)} ${(wave(px) + lane).toFixed(1)}`
+      })
+      streaks.push(`M${points.join(' L')}`)
+    }
+    return streaks
+  })
 })
 export const flake = 'M-120 -40 L-70 -105 L35 -118 L118 -62 L128 28 L70 104 L-40 112 L-112 60 Z'
 export const terraces = Array.from({ length: 9 }, (_, i) => -100 + i * 25)
@@ -91,7 +117,7 @@ export const CARBON_RADIUS = 12
 const closeUp = (radius: number): ViewBox => [-radius * 4, -radius * 4, radius * 8, radius * 8]
 const FORK_TRACE_RADIUS = bondUnits / 2
 
-export type ZoomPartName = 'pencil' | 'fibres' | 'flake' | 'edge' | 'layers' | 'atom' | 'fork' | 'carbon'
+export type ZoomPartName = 'pencil' | 'fibres' | 'smear' | 'flake' | 'edge' | 'layers' | 'atom' | 'fork' | 'carbon'
 
 function stepPart(
   name: ZoomPartName,
@@ -115,7 +141,8 @@ function stepPart(
 
 export const ZOOM_PARTS: ScenePart[] = [
   stepPart('pencil', '1 mm: pencil tip on paper', 0),
-  stepPart('fibres', '100 µm: graphite on paper fibres', 1),
+  stepPart('fibres', '100 µm: paper fibres', 1),
+  stepPart('smear', '100 µm: graphite smear (shade over the fibres)', 1),
   stepPart('flake', '10 µm: one flake', 2),
   stepPart('edge', '1 µm: the flake’s edge', 3),
   stepPart('layers', '100 nm: layers like pages', 4),
