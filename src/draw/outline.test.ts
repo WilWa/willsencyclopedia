@@ -49,3 +49,18 @@ describe('Issue #21: close-up strokes', () => {
     })
   })
 })
+
+describe('Issue #24: fewer points', () => {
+  it('strokeOutline_ManyTinySteps_OutlinesFewerPointsAndKeepsTheShape', () => {
+    const dense: Stroke = {
+      points: Array.from({ length: 2000 }, (_, i): Point => [i * 0.05, Math.sin(i / 200) * 10, 0.5, i]),
+    }
+    const sparse: Stroke = { points: dense.points.filter((_, i) => i % 5 === 0 || i === dense.points.length - 1) }
+    const xs = (outline: number[][]) => outline.map(([x = 0]) => x)
+
+    const outline = strokeOutline(dense)
+
+    expect(Math.max(...xs(outline))).toBeCloseTo(Math.max(...xs(strokeOutline(sparse))), 0)
+    expect(outline.length).toBeLessThan(2000)
+  })
+})
