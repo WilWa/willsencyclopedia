@@ -16,6 +16,11 @@ export const ZOOM_CYCLE_SECONDS = LAST_STEP * (HOLD_SECONDS + ZOOM_SECONDS) + FI
 const FADE_IN = [0.1, 0.35]
 const FADE_OUT = [3, 9]
 
+/** When a step is fully in view and still: the end of its hold, just before the next zoom starts. */
+export function stepSettledAt(step: number): number {
+  return Math.min(LAST_STEP, Math.max(0, step)) * (HOLD_SECONDS + ZOOM_SECONDS) + HOLD_SECONDS
+}
+
 /** How many tens of times we have zoomed in so far, 0 to 6. */
 export function zoomAt(seconds: number): number {
   const inCycle = seconds % ZOOM_CYCLE_SECONDS

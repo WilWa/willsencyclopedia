@@ -9,11 +9,11 @@ import {
   versionIndexAt,
   type Drawing,
   type Stroke,
-  type ViewBox,
 } from '../draw/drawing'
 import { PEN_SIZE, strokePath } from '../draw/outline'
 import { StrokeRecorder } from '../draw/recorder'
 import { copiesAt, penScaleOf } from '../draw/scene'
+import { pictureOf } from '../draw/picture'
 import { filledRows, shuffledStrokes } from '../draw/shuffle'
 import { INK_STYLE } from './inkStyle'
 import { animate } from './orbit'
@@ -71,33 +71,6 @@ function outlinesOf(key: string, make: () => string[]): string[] {
 
 // Hundreds of copies of a filled shape are slow to paint; a picture of it is quick to stamp.
 const MANY_COPIES = 50
-const PICTURE_PIXELS = 512
-const keptPictures = new Map<string[], string>()
-
-function pictureOf(paths: string[], box: ViewBox, fill: string): string {
-  const kept = keptPictures.get(paths)
-  if (kept) return kept
-  const canvas = document.createElement('canvas')
-  canvas.width = PICTURE_PIXELS
-  canvas.height = PICTURE_PIXELS
-  const context = canvas.getContext('2d')
-  if (!context) return ''
-  const [x, y, width, height] = box
-  context.setTransform(
-    PICTURE_PIXELS / width,
-    0,
-    0,
-    PICTURE_PIXELS / height,
-    (-x * PICTURE_PIXELS) / width,
-    (-y * PICTURE_PIXELS) / height,
-  )
-  context.fillStyle = fill
-  paths.forEach((d) => context.fill(new Path2D(d)))
-  const picture = canvas.toDataURL()
-  if (keptPictures.size >= MAX_KEPT_OUTLINES) keptPictures.clear()
-  keptPictures.set(paths, picture)
-  return picture
-}
 
 const preview = computed(() =>
   props.scene.parts.flatMap((scenePart, index) => {
@@ -117,7 +90,16 @@ const preview = computed(() =>
     })
     const fill = inkOf(scenePart.ink)
     const box = scenePart.traceViewBox
-    const picture = box && copies.length > MANY_COPIES ? { href: pictureOf(paths, box, fill), box } : undefined
+    const picture =
+      box && copies.length > MANY_COPIES
+        ? {
+            href: pictureOf(paths, box, (context) => {
+              context.fillStyle = fill
+              paths.forEach((d) => context.fill(new Path2D(d)))
+            }),
+            box,
+          }
+        : undefined
     return [{ id: `take-${index}`, paths, copies, fill, picture }]
   }),
 )
