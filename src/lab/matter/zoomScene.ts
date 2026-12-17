@@ -117,7 +117,8 @@ export const CARBON_RADIUS = 12
 const closeUp = (radius: number): ViewBox => [-radius * 4, -radius * 4, radius * 8, radius * 8]
 const FORK_TRACE_RADIUS = bondUnits / 2
 
-export type ZoomPartName = 'pencil' | 'fibres' | 'smear' | 'flake' | 'edge' | 'layers' | 'atom' | 'fork' | 'carbon'
+export type ZoomPartName =
+  'paper' | 'pencil' | 'fibres' | 'smear' | 'flake' | 'edge' | 'layers' | 'atom' | 'fork' | 'carbon'
 
 function stepPart(
   name: ZoomPartName,
@@ -139,13 +140,33 @@ function stepPart(
   }
 }
 
+const PENCIL_SLIDE_UNITS = 90
+
+/** How far left of the centre the pencil tip is: it slides in while the first step holds, and stops as the zoom begins. */
+export function pencilShiftAt(seconds: number): number {
+  const sliding = (seconds % ZOOM_CYCLE_SECONDS) / HOLD_SECONDS
+  if (sliding >= 1) return 0
+  const slowingDown = 1 - (1 - sliding) ** 3
+  return -PENCIL_SLIDE_UNITS * (1 - slowingDown)
+}
+
+function slidingPencil(): ScenePart {
+  const pencil = stepPart('pencil', '1 mm: pencil tip (slides across the paper)', 0)
+  return {
+    ...pencil,
+    placementsAt: (seconds) =>
+      pencil.placementsAt(seconds).map((spot) => ({ ...spot, x: spot.x + pencilShiftAt(seconds) })),
+  }
+}
+
 export const ZOOM_PARTS: ScenePart[] = [
-  stepPart('pencil', '1 mm: pencil tip on paper', 0),
+  stepPart('paper', '1 mm: the paper', 0),
+  slidingPencil(),
   stepPart('fibres', '100 µm: paper fibres', 1),
   stepPart('smear', '100 µm: graphite smear (shade over the fibres)', 1),
   stepPart('flake', '10 µm: one flake', 2),
   stepPart('edge', '1 µm: the flake’s edge', 3),
-  stepPart('layers', '100 nm: layers like pages', 4),
+  { ...stepPart('layers', '100 nm: layers like pages (drawn lines repeat down the rows)', 4), rows: fineLayers },
   stepPart('atom', '10 nm: one atom (copied into the rows)', 5, atomRows, closeUp(ATOM_DOT_RADIUS)),
   stepPart(
     'fork',

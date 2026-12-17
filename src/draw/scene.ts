@@ -19,6 +19,8 @@ export interface ScenePart {
   tracedAt?: Placement
   /** A close-up to trace in, for a part too small to trace in the whole scene. */
   traceViewBox?: ViewBox
+  /** Heights of rows to fill with the drawn lines, repeating them when there are more rows than lines. */
+  rows?: number[]
 }
 
 /**

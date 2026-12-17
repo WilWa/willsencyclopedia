@@ -44,6 +44,16 @@ function moved(stroke: Stroke, to: Spot, turned: boolean): Stroke {
   }
 }
 
+/** One drawn line per row, the drawn lines repeated in order when there are more rows than lines. */
+export function filledRows(strokes: Stroke[], rows: number[]): Stroke[] {
+  if (strokes.length === 0) return []
+  const byHeight = [...strokes].sort((a, b) => middleOf(a).y - middleOf(b).y)
+  return rows.map((y, row) => {
+    const line = byHeight[row % byHeight.length]!
+    return moved(line, { x: middleOf(line).x, y }, false)
+  })
+}
+
 /**
  * The strokes of a one-take part, redrawn for a frame: strokes running the same way swap places,
  * and some turn end to end, so a single take still wobbles like several.

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { ZOOM_PARTS, ZOOM_CYCLE_SECONDS, atomRows, forkArms, forkCorners, lattice, stepLook, zoomAt } from './zoomScene'
+import {
+  ZOOM_PARTS,
+  ZOOM_CYCLE_SECONDS,
+  pencilShiftAt,
+  atomRows,
+  forkArms,
+  forkCorners,
+  lattice,
+  stepLook,
+  zoomAt,
+} from './zoomScene'
 
 const partNamed = (name: string) => ZOOM_PARTS.find((part) => part.name === name)!
 const LAST_STEP = 6
@@ -38,6 +48,24 @@ describe('Issue #19: tracing step 1', () => {
     expect(partNamed('atom').traceViewBox).toBeDefined()
     expect(partNamed('carbon').traceViewBox).toBeDefined()
     expect(partNamed('pencil').traceViewBox).toBeUndefined()
+  })
+})
+
+describe('Issue #27: the pencil slides across the paper', () => {
+  const ZOOM_STARTS = 1.8
+
+  it('pencilShiftAt_StartOfCycle_IsLeftOfTheCentre', () => {
+    expect(pencilShiftAt(0)).toBeLessThan(0)
+  })
+
+  it('pencilShiftAt_ZoomStarts_IsAtTheCentre', () => {
+    expect(pencilShiftAt(ZOOM_STARTS)).toBe(0)
+    expect(pencilShiftAt(ZOOM_STARTS + 5)).toBe(0)
+  })
+
+  it('placementsAt_Paper_StaysPutWhileThePencilMoves', () => {
+    expect(partNamed('paper').placementsAt(0)[0]?.x).toBe(0)
+    expect(partNamed('pencil').placementsAt(0)[0]?.x).toBe(pencilShiftAt(0))
   })
 })
 
