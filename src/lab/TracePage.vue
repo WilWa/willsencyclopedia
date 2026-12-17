@@ -127,7 +127,7 @@ function onPointerDown(event: PointerEvent): void {
     eraseNear(event)
     return
   }
-  recorder = new StrokeRecorder(event.timeStamp)
+  recorder = new StrokeRecorder(event.timeStamp, penScale.value)
   const { x, y } = toCanvas(event)
   recorder.add(x, y, pressureOf(event), event.timeStamp)
   live.value = recorder.finish()
@@ -277,6 +277,7 @@ onBeforeUnmount(() => {
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
+      @contextmenu.prevent
     >
       <rect :x="shownBox[0]" :y="shownBox[1]" :width="shownBox[2]" :height="shownBox[3]" :fill="INK_STYLE.paper" />
       <template v-if="previewing">

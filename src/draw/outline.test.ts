@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Point } from './drawing'
-import { outlinePath, strokeOutline } from './outline'
+import type { Point, Stroke } from './drawing'
+import { PEN_SIZE, outlinePath, strokeOutline } from './outline'
 
 const horizontalStroke = (pressure: number) => ({
   points: Array.from({ length: 20 }, (_, index): Point => [index * 5, 0, pressure, index * 16]),
@@ -28,5 +28,24 @@ describe('Issue #5: pressure to line width', () => {
         [1, 1],
       ]),
     ).toBe('M 0.00 0.00 L 1.00 0.00 1.00 1.00 Z')
+  })
+})
+
+describe('Issue #21: close-up strokes', () => {
+  it('strokeOutline_CloseUpStroke_IsTheFullSizeStrokeScaledDown', () => {
+    const closeUp = 0.01
+    const fullSize: Stroke = {
+      points: Array.from({ length: 50 }, (_, i): Point => [i * 2, Math.sin(i / 5) * 20, 0.5, i * 8]),
+    }
+    const small: Stroke = { points: fullSize.points.map(([x, y, p, t]): Point => [x * closeUp, y * closeUp, p, t]) }
+
+    const expected = strokeOutline(fullSize).map(([x = 0, y = 0]) => [x * closeUp, y * closeUp])
+    const actual = strokeOutline(small, PEN_SIZE * closeUp)
+
+    expect(actual.length).toBe(expected.length)
+    actual.forEach(([x = 0, y = 0], i) => {
+      expect(x).toBeCloseTo(expected[i]![0]!, 6)
+      expect(y).toBeCloseTo(expected[i]![1]!, 6)
+    })
   })
 })

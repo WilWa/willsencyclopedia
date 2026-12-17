@@ -7,10 +7,13 @@ const PEN = { thinning: 0.65, smoothing: 0.5, streamline: 0.35, simulatePressure
 
 /** The stroke as a filled shape, thick where the pen pressed hard and thin where it was light. */
 export function strokeOutline(stroke: Stroke, size = PEN_SIZE): number[][] {
-  return getStroke(
-    stroke.points.map(([x, y, pressure]) => [x, y, pressure]),
-    { ...PEN, size },
+  // perfect-freehand has fixed distances (it drops the last 3 units of a stroke), so close-ups are outlined at full scale.
+  const scale = size / PEN_SIZE
+  const outline = getStroke(
+    stroke.points.map(([x, y, pressure]) => [x / scale, y / scale, pressure]),
+    { ...PEN, size: PEN_SIZE },
   )
+  return outline.map(([x = 0, y = 0]) => [x * scale, y * scale])
 }
 
 export function outlinePath(outline: number[][]): string {
