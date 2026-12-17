@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ZOOM_PARTS, ZOOM_CYCLE_SECONDS, atomRows, lattice, stepLook, zoomAt } from './zoomScene'
+import { ZOOM_PARTS, ZOOM_CYCLE_SECONDS, atomRows, forkArms, forkCorners, lattice, stepLook, zoomAt } from './zoomScene'
 
 const partNamed = (name: string) => ZOOM_PARTS.find((part) => part.name === name)!
 const LAST_STEP = 6
@@ -38,5 +38,30 @@ describe('Issue #19: tracing step 1', () => {
     expect(partNamed('atom').traceViewBox).toBeDefined()
     expect(partNamed('carbon').traceViewBox).toBeDefined()
     expect(partNamed('pencil').traceViewBox).toBeUndefined()
+  })
+})
+
+describe('Issue #22: the honeycomb from one fork', () => {
+  const bondKey = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    [a, b]
+      .map(({ x, y }) => `${Math.round(x)},${Math.round(y)}`)
+      .sort()
+      .join(' ')
+
+  it('forkCorners_EveryBondBetweenTwoCorners_IsDrawnExactlyOnce', () => {
+    const drawn = forkCorners.flatMap((corner) =>
+      forkArms.map((arm) => bondKey(corner, { x: corner.x + arm.x, y: corner.y + arm.y })),
+    )
+    const isCorner = (key: string) =>
+      key.split(' ').every((spot) => lattice.some(({ x, y }) => `${Math.round(x)},${Math.round(y)}` === spot))
+    const inside = drawn.filter(isCorner)
+
+    expect(new Set(inside).size).toBe(inside.length)
+    expect(inside.length).toBeGreaterThan(0)
+  })
+
+  it('placementsAt_Fork_SitsOnEveryOtherCorner', () => {
+    expect(partNamed('fork').placementsAt(0)).toHaveLength(forkCorners.length)
+    expect(Math.abs(forkCorners.length * 2 - lattice.length)).toBeLessThanOrEqual(lattice.length / 10)
   })
 })

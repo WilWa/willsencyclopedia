@@ -70,19 +70,28 @@ export const lattice: Placement[] = graphiteLayer(1.1).map(({ x, y }) => ({
   y: y * unitsPerNmAt1,
 }))
 const bondUnits = GRAPHITE_BOND_NM * unitsPerNmAt1
-export const bonds = lattice.flatMap((a, i) =>
-  lattice
-    .slice(i + 1)
-    .filter((b) => Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - bondUnits) < 1)
-    .map((b) => ({ a, b })),
-)
+const SAME_SPOT_UNITS = 1
+// The three bonds from one corner, as drawn at a corner that has a neighbour straight below it.
+export const forkArms: Placement[] = [
+  { x: 0, y: bondUnits },
+  { x: (-bondUnits * Math.sqrt(3)) / 2, y: -bondUnits / 2 },
+  { x: (bondUnits * Math.sqrt(3)) / 2, y: -bondUnits / 2 },
+]
+// Every other corner: a fork at each covers every bond of the net exactly once.
+// These are the corners on the lattice's own rows (graphiteLayer puts the others one bond below them).
+const rowSpacingUnits = GRAPHITE_BOND_NM * 1.5 * unitsPerNmAt1
+export const forkCorners: Placement[] = lattice.filter(({ y }) => {
+  const rows = y / rowSpacingUnits
+  return Math.abs(rows - Math.round(rows)) < SAME_SPOT_UNITS / rowSpacingUnits
+})
 
 export const ATOM_DOT_RADIUS = 2.6
 export const CARBON_RADIUS = 12
 // A single atom is tiny in its step, so it is traced close up.
 const closeUp = (radius: number): ViewBox => [-radius * 4, -radius * 4, radius * 8, radius * 8]
+const FORK_TRACE_RADIUS = bondUnits / 2
 
-export type ZoomPartName = 'pencil' | 'fibres' | 'flake' | 'edge' | 'layers' | 'atom' | 'net' | 'carbon'
+export type ZoomPartName = 'pencil' | 'fibres' | 'flake' | 'edge' | 'layers' | 'atom' | 'fork' | 'carbon'
 
 function stepPart(
   name: ZoomPartName,
@@ -111,6 +120,12 @@ export const ZOOM_PARTS: ScenePart[] = [
   stepPart('edge', '1 µm: the flake’s edge', 3),
   stepPart('layers', '100 nm: layers like pages', 4),
   stepPart('atom', '10 nm: one atom (copied into the rows)', 5, atomRows, closeUp(ATOM_DOT_RADIUS)),
-  stepPart('net', '1 nm: the hexagon net', 6),
+  stepPart(
+    'fork',
+    '1 nm: three bonds from one corner (copied onto every other corner)',
+    6,
+    forkCorners,
+    closeUp(FORK_TRACE_RADIUS),
+  ),
   stepPart('carbon', '1 nm: one carbon atom (copied onto each corner)', 6, lattice, closeUp(CARBON_RADIUS)),
 ]

@@ -36,6 +36,20 @@ export function emptyDrawing(partNames: string[], versionsPerPart: number, viewB
   }
 }
 
+/**
+ * The drawing with one part per scene part, in the scene's order. A part the scene no longer has is kept after them,
+ * so a renamed part never loses what was drawn for it.
+ */
+export function fitToParts(drawing: Drawing, partNames: string[], versionsPerPart: number): Drawing {
+  const blank = emptyDrawing(partNames, versionsPerPart, drawing.viewBox)
+  const fitted = blank.parts.map((empty) => drawing.parts.find((part) => part.name === empty.name) ?? empty)
+  const kept = drawing.parts.filter((part) => !partNames.includes(part.name))
+  return { ...drawing, parts: [...fitted, ...kept] }
+}
+
+/** How many takes of a part have strokes. */
+export const drawnTakes = (part: Part): number => part.versions.filter((version) => version.strokes.length > 0).length
+
 /** The take to show at a given time: cycles through the takes that have strokes, changing every `everySeconds`. */
 export function versionIndexAt(part: Part, seconds: number, everySeconds: number): number | undefined {
   const drawn = part.versions.flatMap((version, index) => (version.strokes.length > 0 ? [index] : []))
