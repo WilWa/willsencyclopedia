@@ -21,6 +21,8 @@ export interface ScenePart {
   traceViewBox?: ViewBox
   /** Heights of rows to fill with the drawn lines, repeating them when there are more rows than lines. */
   rows?: number[]
+  /** Hides what is drawn under it inside its biggest stroke, such as a drawn circle over lines. */
+  coversBelow?: boolean
 }
 
 /**

@@ -35,6 +35,25 @@ export function outlinePath(outline: number[][]): string {
   return `M ${first} L ${rest.join(' ')} Z`
 }
 
+const spanOf = (stroke: Stroke): number => {
+  const xs = stroke.points.map(([x]) => x)
+  const ys = stroke.points.map(([, y]) => y)
+  return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))
+}
+
+/** The take's biggest stroke, by the box around it. */
+export function biggestStroke(strokes: Stroke[]): Stroke | undefined {
+  return strokes.reduce<Stroke | undefined>(
+    (biggest, stroke) => (!biggest || spanOf(stroke) > spanOf(biggest) ? stroke : biggest),
+    undefined,
+  )
+}
+
+/** The area a stroke goes around, joining its ends: what a drawn circle encloses. */
+export function insidePath(stroke: Stroke): string {
+  return outlinePath(stroke.points.map(([x, y]) => [x, y]))
+}
+
 export function strokePath(stroke: Stroke, size = PEN_SIZE): string {
   return outlinePath(strokeOutline(stroke, size))
 }

@@ -71,3 +71,34 @@ describe('Issue #32: outlines made at build time', () => {
     expect(applyMoves(drawn, layers!.frames[3]!)).toEqual(shuffledStrokes(filledRows(drawn, rows), 3))
   })
 })
+
+describe('Issue #34: carbon atoms cover the bonds', () => {
+  const ring: Stroke = {
+    points: Array.from({ length: 24 }, (_, i): Point => [
+      Math.cos((i / 24) * Math.PI * 2) * 12,
+      Math.sin((i / 24) * Math.PI * 2) * 12,
+      0.5,
+      i * 16,
+    ]),
+  }
+  const letter = line(0)
+
+  it('bakeScene_CoversBelow_FillsInsideTheBiggestStroke', () => {
+    const drawing = emptyDrawing(['carbon'], 3, VIEW_BOX)
+    drawing.parts[0]!.versions[0]!.strokes.push(letter, ring)
+    drawing.parts[0]!.versions[1]!.strokes.push(ring, letter)
+
+    const [carbon] = bakeScene(drawing, [part('carbon', { coversBelow: true })], 3, VIEW_BOX)
+
+    expect(carbon!.strokes.map((stroke) => stroke.inside !== undefined)).toEqual([false, true, true, false])
+  })
+
+  it('bakeScene_NotCovering_HasNoInsides', () => {
+    const drawing = emptyDrawing(['pencil'], 3, VIEW_BOX)
+    drawing.parts[0]!.versions[0]!.strokes.push(ring)
+
+    const [pencil] = bakeScene(drawing, [part('pencil')], 3, VIEW_BOX)
+
+    expect(pencil!.strokes[0]!.inside).toBeUndefined()
+  })
+})

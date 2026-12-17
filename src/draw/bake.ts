@@ -1,5 +1,5 @@
 import { drawnTakes, fitToParts, type Drawing, type ViewBox } from './drawing'
-import { PEN_SIZE, strokePath } from './outline'
+import { PEN_SIZE, biggestStroke, insidePath, strokePath } from './outline'
 import { penScaleOf, type ScenePart } from './scene'
 import { middleOfStroke, rowMoves, shuffleMoves, thenMove, unmoved, applyMoves, type Move } from './shuffle'
 
@@ -9,6 +9,8 @@ export const SHUFFLE_FRAMES = 8
 /** A drawn stroke, outlined, and where its middle was drawn. */
 export interface BakedStroke {
   d: string
+  /** The area the stroke goes around, painted in paper colour under the part, for a part that covers what is below. */
+  inside?: string
   x: number
   y: number
 }
@@ -40,6 +42,7 @@ export function bakeScene(
     const pen = PEN_SIZE * penScaleOf(part, sceneViewBox)
     const takes = saved.versions.map((version) => version.strokes).filter((strokes) => strokes.length > 0)
     const strokes = takes.flat()
+    const covers = new Set(part.coversBelow ? takes.flatMap((take) => biggestStroke(take) ?? []) : [])
     const firsts = takes.map((_, take) => takes.slice(0, take).flat().length)
     const placed = (take: number): Move[] => {
       const own = takes[take]!
@@ -55,7 +58,11 @@ export function bakeScene(
         : takes.map((_, take) => placed(take))
     return {
       name: part.name,
-      strokes: strokes.map((stroke) => ({ d: strokePath(stroke, pen), ...middleOfStroke(stroke) })),
+      strokes: strokes.map((stroke) => ({
+        d: strokePath(stroke, pen),
+        ...(covers.has(stroke) && { inside: insidePath(stroke) }),
+        ...middleOfStroke(stroke),
+      })),
       frames,
     }
   })

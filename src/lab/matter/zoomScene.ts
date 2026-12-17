@@ -180,5 +180,8 @@ export const ZOOM_PARTS: ScenePart[] = [
     forkCorners,
     closeUp(FORK_TRACE_RADIUS),
   ),
-  stepPart('carbon', '1 nm: one carbon atom (copied onto each corner)', 6, lattice, closeUp(CARBON_RADIUS)),
+  {
+    ...stepPart('carbon', '1 nm: one carbon atom (copied onto each corner)', 6, lattice, closeUp(CARBON_RADIUS)),
+    coversBelow: true,
+  },
 ]
