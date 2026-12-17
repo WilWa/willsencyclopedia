@@ -3,10 +3,10 @@ import { INK_STYLE } from '../inkStyle'
 import {
   ATOM_DOT_RADIUS,
   CARBON_RADIUS,
-  bonds,
   fibres,
   fineLayers,
   flake,
+  forkArms,
   terraces,
   type ZoomPartName,
 } from './zoomScene'
@@ -43,8 +43,8 @@ defineProps<{ part: ZoomPartName }>()
     <line v-for="y in fineLayers" :key="y" x1="-160" :x2="160" :y1="y" :y2="y" stroke-opacity="0.6" />
   </template>
   <circle v-else-if="part === 'atom'" :r="ATOM_DOT_RADIUS" :fill="INK_STYLE.ink" stroke="none" />
-  <template v-else-if="part === 'net'">
-    <line v-for="(bond, i) in bonds" :key="i" :x1="bond.a.x" :y1="bond.a.y" :x2="bond.b.x" :y2="bond.b.y" />
+  <template v-else-if="part === 'fork'">
+    <line v-for="(arm, i) in forkArms" :key="i" x1="0" y1="0" :x2="arm.x" :y2="arm.y" />
   </template>
   <g v-else>
     <circle :r="CARBON_RADIUS" :fill="INK_STYLE.paper" />

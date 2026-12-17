@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import {
+  drawnTakes,
   emptyDrawing,
+  fitToParts,
   parseDrawing,
   serializeDrawing,
   versionIndexAt,
@@ -11,6 +13,7 @@ import {
 import { PEN_SIZE, strokePath } from '../draw/outline'
 import { StrokeRecorder } from '../draw/recorder'
 import { copiesAt, penScaleOf } from '../draw/scene'
+import { shuffledStrokes } from '../draw/shuffle'
 import { INK_STYLE } from './inkStyle'
 import { animate } from './orbit'
 import type { TraceScene } from './traceScenes'
@@ -25,13 +28,8 @@ const MAX_UNDO = 100
 const PEN_ERASER_BUTTONS = 32
 const MOUSE_PRESSURE = 0.5
 
-const drawing = shallowRef<Drawing>(
-  emptyDrawing(
-    props.scene.parts.map((part) => part.name),
-    props.scene.versionsPerPart,
-    props.scene.viewBox,
-  ),
-)
+const partNames = props.scene.parts.map((part) => part.name)
+const drawing = shallowRef<Drawing>(emptyDrawing(partNames, props.scene.versionsPerPart, props.scene.viewBox))
 const partIndex = ref(0)
 const versionIndex = ref(0)
 const frameSeconds = ref(0)
@@ -64,7 +62,9 @@ const preview = computed(() =>
     const version = take === undefined ? undefined : saved?.versions[take]
     if (!version) return []
     const pen = penSize.value * penScaleOf(scenePart, props.scene.viewBox)
-    const paths = version.strokes.map((stroke) => strokePath(stroke, pen))
+    const frame = Math.floor(previewSeconds.value / BOIL_EVERY_SECONDS)
+    const strokes = saved && drawnTakes(saved) === 1 ? shuffledStrokes(version.strokes, frame) : version.strokes
+    const paths = strokes.map((stroke) => strokePath(stroke, pen))
     return copiesAt(scenePart, version, previewSeconds.value)
       .filter((copy) => (copy.opacity ?? 1) > 0)
       .map((copy) => ({ copy, paths, fill: inkOf(scenePart.ink) }))
@@ -169,7 +169,7 @@ async function load(): Promise<void> {
     return
   }
   const loaded = response.ok ? parseDrawing(await response.text()) : undefined
-  if (loaded) drawing.value = loaded
+  if (loaded) drawing.value = fitToParts(loaded, partNames, props.scene.versionsPerPart)
   status.value = loaded ? 'Loaded' : `Could not load (${response.status})`
 }
 
@@ -366,6 +366,7 @@ button.primary {
   /* The whole drawing stays on screen, so the pen never has to scroll. */
   max-height: calc(100vh - 120px);
   touch-action: none;
+  overflow: hidden;
   border-radius: 6px;
   cursor: crosshair;
 }

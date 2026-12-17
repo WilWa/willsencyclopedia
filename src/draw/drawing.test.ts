@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { emptyDrawing, parseDrawing, serializeDrawing, versionIndexAt, type Drawing, type Part } from './drawing'
+import {
+  drawnTakes,
+  emptyDrawing,
+  fitToParts,
+  parseDrawing,
+  serializeDrawing,
+  versionIndexAt,
+  type Drawing,
+  type Part,
+} from './drawing'
 
 describe('Issue #5: drawing file', () => {
   const sample: Drawing = {
@@ -87,5 +96,28 @@ describe('Issue #5: wobble from several takes', () => {
 
   it('versionIndexAt_NothingDrawn_IsUndefined', () => {
     expect(versionIndexAt({ name: 'x', versions: [{ drawnAt: 0, strokes: [] }] }, 1, 0.15)).toBeUndefined()
+  })
+})
+
+describe('Issue #22: parts by name', () => {
+  const stroke = { points: [[0, 0, 0.5, 0] as [number, number, number, number]] }
+  const withNet = (): Drawing => {
+    const drawing = emptyDrawing(['layers', 'net'], 3, [0, 0, 10, 10])
+    drawing.parts[1]!.versions[0]!.strokes.push(stroke)
+    return drawing
+  }
+
+  it('fitToParts_RenamedPart_AddsItEmptyInTheScenesOrder', () => {
+    const fitted = fitToParts(withNet(), ['layers', 'fork'], 3)
+
+    expect(fitted.parts.slice(0, 2).map((part) => part.name)).toEqual(['layers', 'fork'])
+    expect(drawnTakes(fitted.parts[1]!)).toBe(0)
+  })
+
+  it('fitToParts_PartNoLongerInTheScene_KeepsItsStrokes', () => {
+    const fitted = fitToParts(withNet(), ['layers', 'fork'], 3)
+
+    expect(fitted.parts[2]?.name).toBe('net')
+    expect(fitted.parts[2]?.versions[0]?.strokes).toEqual([stroke])
   })
 })
