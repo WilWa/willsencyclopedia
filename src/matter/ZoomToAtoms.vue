@@ -57,6 +57,7 @@ const caption = computed(() => props.captions[step.value] ?? '')
 const field = computed(() => ZOOM_STEPS[0].field * 10 ** -zoomAt(seconds.value))
 
 const strokeId = (part: string, index: number) => `zoom-${part}-${index}`
+const insideId = (part: string, index: number) => `zoom-${part}-${index}-inside`
 
 function placement(move: Move, strokes: BakedStroke[]): string {
   const { x, y } = strokes[move.from]!
@@ -64,16 +65,21 @@ function placement(move: Move, strokes: BakedStroke[]): string {
 }
 
 function paintFrame(context: CanvasRenderingContext2D, moves: Move[], strokes: BakedStroke[]): void {
-  context.fillStyle = INK_STYLE.ink
-  moves.forEach((move) => {
-    const { d, x, y } = strokes[move.from]!
-    context.save()
-    context.translate(move.x, move.y)
-    if (move.turned) context.rotate(Math.PI)
-    context.translate(-x, -y)
-    context.fill(new Path2D(d))
-    context.restore()
-  })
+  const paintEach = (shapeOf: (stroke: BakedStroke) => string | undefined, colour: string) =>
+    moves.forEach((move) => {
+      const stroke = strokes[move.from]!
+      const shape = shapeOf(stroke)
+      if (!shape) return
+      context.save()
+      context.fillStyle = colour
+      context.translate(move.x, move.y)
+      if (move.turned) context.rotate(Math.PI)
+      context.translate(-stroke.x, -stroke.y)
+      context.fill(new Path2D(shape))
+      context.restore()
+    })
+  paintEach((stroke) => stroke.inside, INK_STYLE.paper)
+  paintEach((stroke) => stroke.d, INK_STYLE.ink)
 }
 
 const shown = computed(() => {
@@ -94,7 +100,10 @@ const shown = computed(() => {
       href: `#${strokeId(part.name, move.from)}`,
       transform: placement(move, strokes),
     }))
-    return [{ id: `zoom-${part.name}`, name: part.name, strokes, placed, copies, picture }]
+    const covered = moves
+      .filter((move) => strokes[move.from]!.inside)
+      .map((move) => ({ href: `#${insideId(part.name, move.from)}`, transform: placement(move, strokes) }))
+    return [{ id: `zoom-${part.name}`, name: part.name, strokes, placed, covered, copies, picture }]
   })
 })
 
@@ -129,7 +138,17 @@ const bar = computed(() => {
               :key="strokeIndex"
               :d="stroke.d"
             />
+            <template v-for="(stroke, strokeIndex) in part.strokes" :key="strokeIndex">
+              <path v-if="stroke.inside" :id="insideId(part.name, strokeIndex)" :d="stroke.inside" />
+            </template>
             <g :id="part.id" :fill="INK_STYLE.ink">
+              <use
+                v-for="(spot, spotIndex) in part.covered"
+                :key="`inside-${spotIndex}`"
+                :href="spot.href"
+                :transform="spot.transform"
+                :fill="INK_STYLE.paper"
+              />
               <use
                 v-for="(spot, spotIndex) in part.placed"
                 :key="spotIndex"

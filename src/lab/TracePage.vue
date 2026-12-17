@@ -10,7 +10,7 @@ import {
   type Drawing,
   type Stroke,
 } from '../draw/drawing'
-import { PEN_SIZE, strokePath } from '../draw/outline'
+import { PEN_SIZE, biggestStroke, insidePath, strokePath } from '../draw/outline'
 import { StrokeRecorder } from '../draw/recorder'
 import { copiesAt, penScaleOf } from '../draw/scene'
 import { pictureOf } from '../draw/picture'
@@ -58,9 +58,14 @@ const inkOf = (ink: 'ink' | 'accent') => (ink === 'accent' ? INK_STYLE.accent : 
 
 // Outlining is the slow part, and a take looks the same until the next wobble, so outlines are kept per wobble frame.
 const MAX_KEPT_OUTLINES = 64
-const keptOutlines = new Map<string, string[]>()
+interface Outlines {
+  paths: string[]
+  covers: string[]
+}
 
-function outlinesOf(key: string, make: () => string[]): string[] {
+const keptOutlines = new Map<string, Outlines>()
+
+function outlinesOf(key: string, make: () => Outlines): Outlines {
   const kept = keptOutlines.get(key)
   if (kept) return kept
   if (keptOutlines.size >= MAX_KEPT_OUTLINES) keptOutlines.clear()
@@ -83,10 +88,11 @@ const preview = computed(() =>
     const pen = penSize.value * penScaleOf(scenePart, props.scene.viewBox)
     const shuffles = drawnTakes(saved) === 1
     const frame = shuffles ? Math.floor(previewSeconds.value / BOIL_EVERY_SECONDS) : 0
-    const paths = outlinesOf(`${index} ${take} ${frame} ${pen}`, () => {
+    const { paths, covers } = outlinesOf(`${index} ${take} ${frame} ${pen}`, () => {
       const drawn = scenePart.rows ? filledRows(version.strokes, scenePart.rows) : version.strokes
       const strokes = shuffles ? shuffledStrokes(drawn, frame) : drawn
-      return strokes.map((stroke) => strokePath(stroke, pen))
+      const biggest = scenePart.coversBelow ? biggestStroke(strokes) : undefined
+      return { paths: strokes.map((stroke) => strokePath(stroke, pen)), covers: biggest ? [insidePath(biggest)] : [] }
     })
     const fill = inkOf(scenePart.ink)
     const box = scenePart.traceViewBox
@@ -94,13 +100,15 @@ const preview = computed(() =>
       box && copies.length > MANY_COPIES
         ? {
             href: pictureOf(paths, box, (context) => {
+              context.fillStyle = INK_STYLE.paper
+              covers.forEach((d) => context.fill(new Path2D(d)))
               context.fillStyle = fill
               paths.forEach((d) => context.fill(new Path2D(d)))
             }),
             box,
           }
         : undefined
-    return [{ id: `take-${index}`, paths, copies, fill, picture }]
+    return [{ id: `take-${index}`, paths, covers, copies, fill, picture }]
   }),
 )
 
@@ -330,6 +338,12 @@ onBeforeUnmount(() => {
               :height="shown.picture.box[3]"
             />
             <g v-else :id="shown.id" :fill="shown.fill">
+              <path
+                v-for="(d, coverIndex) in shown.covers"
+                :key="`cover-${coverIndex}`"
+                :d="d"
+                :fill="INK_STYLE.paper"
+              />
               <path v-for="(d, strokeIndex) in shown.paths" :key="strokeIndex" :d="d" />
             </g>
           </template>
