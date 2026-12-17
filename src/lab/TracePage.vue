@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   drawnTakes,
   emptyDrawing,
@@ -9,6 +9,7 @@ import {
   versionIndexAt,
   type Drawing,
   type Stroke,
+  type ViewBox,
 } from '../draw/drawing'
 import { PEN_SIZE, strokePath } from '../draw/outline'
 import { StrokeRecorder } from '../draw/recorder'
@@ -55,22 +56,74 @@ const otherTakes = computed(
 )
 const inkOf = (ink: 'ink' | 'accent') => (ink === 'accent' ? INK_STYLE.accent : INK_STYLE.ink)
 
+// Outlining is the slow part, and a take looks the same until the next wobble, so outlines are kept per wobble frame.
+const MAX_KEPT_OUTLINES = 64
+const keptOutlines = new Map<string, string[]>()
+
+function outlinesOf(key: string, make: () => string[]): string[] {
+  const kept = keptOutlines.get(key)
+  if (kept) return kept
+  if (keptOutlines.size >= MAX_KEPT_OUTLINES) keptOutlines.clear()
+  const made = make()
+  keptOutlines.set(key, made)
+  return made
+}
+
+// Hundreds of copies of a filled shape are slow to paint; a picture of it is quick to stamp.
+const MANY_COPIES = 50
+const PICTURE_PIXELS = 512
+const keptPictures = new Map<string[], string>()
+
+function pictureOf(paths: string[], box: ViewBox, fill: string): string {
+  const kept = keptPictures.get(paths)
+  if (kept) return kept
+  const canvas = document.createElement('canvas')
+  canvas.width = PICTURE_PIXELS
+  canvas.height = PICTURE_PIXELS
+  const context = canvas.getContext('2d')
+  if (!context) return ''
+  const [x, y, width, height] = box
+  context.setTransform(
+    PICTURE_PIXELS / width,
+    0,
+    0,
+    PICTURE_PIXELS / height,
+    (-x * PICTURE_PIXELS) / width,
+    (-y * PICTURE_PIXELS) / height,
+  )
+  context.fillStyle = fill
+  paths.forEach((d) => context.fill(new Path2D(d)))
+  const picture = canvas.toDataURL()
+  if (keptPictures.size >= MAX_KEPT_OUTLINES) keptPictures.clear()
+  keptPictures.set(paths, picture)
+  return picture
+}
+
 const preview = computed(() =>
   props.scene.parts.flatMap((scenePart, index) => {
     const saved = drawing.value.parts[index]
     const take = saved && versionIndexAt(saved, previewSeconds.value, BOIL_EVERY_SECONDS)
     const version = take === undefined ? undefined : saved?.versions[take]
-    if (!version) return []
+    if (!saved || !version) return []
+    const copies = copiesAt(scenePart, version, previewSeconds.value).filter((copy) => (copy.opacity ?? 1) > 0)
+    if (copies.length === 0) return []
     const pen = penSize.value * penScaleOf(scenePart, props.scene.viewBox)
-    const frame = Math.floor(previewSeconds.value / BOIL_EVERY_SECONDS)
-    const drawn = scenePart.rows ? filledRows(version.strokes, scenePart.rows) : version.strokes
-    const strokes = saved && drawnTakes(saved) === 1 ? shuffledStrokes(drawn, frame) : drawn
-    const paths = strokes.map((stroke) => strokePath(stroke, pen))
-    return copiesAt(scenePart, version, previewSeconds.value)
-      .filter((copy) => (copy.opacity ?? 1) > 0)
-      .map((copy) => ({ copy, paths, fill: inkOf(scenePart.ink) }))
+    const shuffles = drawnTakes(saved) === 1
+    const frame = shuffles ? Math.floor(previewSeconds.value / BOIL_EVERY_SECONDS) : 0
+    const paths = outlinesOf(`${index} ${take} ${frame} ${pen}`, () => {
+      const drawn = scenePart.rows ? filledRows(version.strokes, scenePart.rows) : version.strokes
+      const strokes = shuffles ? shuffledStrokes(drawn, frame) : drawn
+      return strokes.map((stroke) => strokePath(stroke, pen))
+    })
+    const fill = inkOf(scenePart.ink)
+    const box = scenePart.traceViewBox
+    const picture = box && copies.length > MANY_COPIES ? { href: pictureOf(paths, box, fill), box } : undefined
+    return [{ id: `take-${index}`, paths, copies, fill, picture }]
   }),
 )
+
+watch(drawing, () => keptOutlines.clear())
+watch(penSize, () => keptOutlines.clear())
 
 function change(edit: (next: Drawing) => void): void {
   undoStack.push(drawing.value)
@@ -283,15 +336,31 @@ onBeforeUnmount(() => {
     >
       <rect :x="shownBox[0]" :y="shownBox[1]" :width="shownBox[2]" :height="shownBox[3]" :fill="INK_STYLE.paper" />
       <template v-if="previewing">
-        <g
-          v-for="(shown, index) in preview"
-          :key="index"
-          :transform="`scale(${shown.copy.scale ?? 1}) translate(${shown.copy.x} ${shown.copy.y})`"
-          :opacity="shown.copy.opacity"
-          :fill="shown.fill"
-        >
-          <path v-for="(d, strokeIndex) in shown.paths" :key="strokeIndex" :d="d" />
-        </g>
+        <defs>
+          <template v-for="shown in preview" :key="shown.id">
+            <image
+              v-if="shown.picture"
+              :id="shown.id"
+              :href="shown.picture.href"
+              :x="shown.picture.box[0]"
+              :y="shown.picture.box[1]"
+              :width="shown.picture.box[2]"
+              :height="shown.picture.box[3]"
+            />
+            <g v-else :id="shown.id" :fill="shown.fill">
+              <path v-for="(d, strokeIndex) in shown.paths" :key="strokeIndex" :d="d" />
+            </g>
+          </template>
+        </defs>
+        <template v-for="shown in preview" :key="shown.id">
+          <use
+            v-for="(copy, copyIndex) in shown.copies"
+            :key="copyIndex"
+            :href="`#${shown.id}`"
+            :transform="`scale(${copy.scale ?? 1}) translate(${copy.x} ${copy.y})`"
+            :opacity="copy.opacity"
+          />
+        </template>
       </template>
       <template v-else>
         <g :opacity="draftOpacity" pointer-events="none">
