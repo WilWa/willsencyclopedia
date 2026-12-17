@@ -31,6 +31,28 @@ function randomFor(seed: number): () => number {
   }
 }
 
+/** Where one drawn stroke goes: its middle placed at x, y, and turned end to end when `turned`. */
+export interface Move {
+  from: number
+  x: number
+  y: number
+  turned: boolean
+}
+
+export const middleOfStroke = middleOf
+
+/** Every stroke left where it was drawn. */
+export const unmoved = (strokes: Stroke[]): Move[] =>
+  strokes.map((stroke, from) => ({ from, ...middleOf(stroke), turned: false }))
+
+/** Moves made on already moved strokes, as moves of the strokes they came from. */
+export function thenMove(first: Move[], second: Move[]): Move[] {
+  return second.map(({ from, x, y, turned }) => {
+    const earlier = first[from]!
+    return { from: earlier.from, x, y, turned: earlier.turned !== turned }
+  })
+}
+
 function moved(stroke: Stroke, to: Spot, turned: boolean): Stroke {
   const from = middleOf(stroke)
   const sign = turned ? -1 : 1
@@ -44,23 +66,29 @@ function moved(stroke: Stroke, to: Spot, turned: boolean): Stroke {
   }
 }
 
+export const applyMoves = (strokes: Stroke[], moves: Move[]): Stroke[] =>
+  moves.map(({ from, x, y, turned }) => moved(strokes[from]!, { x, y }, turned))
+
 /** One drawn line per row, the drawn lines repeated in order when there are more rows than lines. */
-export function filledRows(strokes: Stroke[], rows: number[]): Stroke[] {
+export function rowMoves(strokes: Stroke[], rows: number[]): Move[] {
   if (strokes.length === 0) return []
-  const byHeight = [...strokes].sort((a, b) => middleOf(a).y - middleOf(b).y)
+  const byHeight = strokes.map((stroke, from) => ({ from, middle: middleOf(stroke) }))
+  byHeight.sort((a, b) => a.middle.y - b.middle.y)
   return rows.map((y, row) => {
-    const line = byHeight[row % byHeight.length]!
-    return moved(line, { x: middleOf(line).x, y }, false)
+    const { from, middle } = byHeight[row % byHeight.length]!
+    return { from, x: middle.x, y, turned: false }
   })
 }
 
+export const filledRows = (strokes: Stroke[], rows: number[]): Stroke[] => applyMoves(strokes, rowMoves(strokes, rows))
+
 /**
- * The strokes of a one-take part, redrawn for a frame: strokes running the same way swap places,
+ * A one-take part redrawn for a frame: strokes running the same way swap places,
  * and some turn end to end, so a single take still wobbles like several.
  */
-export function shuffledStrokes(strokes: Stroke[], frame: number): Stroke[] {
+export function shuffleMoves(strokes: Stroke[], frame: number): Move[] {
   const random = randomFor(frame + 1)
-  const result = [...strokes]
+  const moves = unmoved(strokes)
   const byDirection = new Map<number, number[]>()
   strokes.forEach((stroke, index) => {
     const direction = directionOf(stroke)
@@ -74,8 +102,11 @@ export function shuffledStrokes(strokes: Stroke[], frame: number): Stroke[] {
       ;[order[i], order[j]] = [order[j]!, order[i]!]
     }
     indexes.forEach((index, slot) => {
-      result[index] = moved(strokes[order[slot]!]!, spots[slot]!, random() < 0.5)
+      moves[index] = { from: order[slot]!, ...spots[slot]!, turned: random() < 0.5 }
     })
   }
-  return result
+  return moves
 }
+
+export const shuffledStrokes = (strokes: Stroke[], frame: number): Stroke[] =>
+  applyMoves(strokes, shuffleMoves(strokes, frame))

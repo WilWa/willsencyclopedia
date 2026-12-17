@@ -8,8 +8,10 @@ import {
   forkCorners,
   lattice,
   stepLook,
+  stepSettledAt,
   zoomAt,
 } from './zoomScene'
+import { ZOOM_STEPS } from './scale'
 
 const partNamed = (name: string) => ZOOM_PARTS.find((part) => part.name === name)!
 const LAST_STEP = 6
@@ -100,5 +102,17 @@ describe('Issue #22: the honeycomb from one fork', () => {
   it('placementsAt_Fork_SitsOnEveryOtherCorner', () => {
     expect(partNamed('fork').placementsAt(0)).toHaveLength(forkCorners.length)
     expect(Math.abs(forkCorners.length * 2 - lattice.length)).toBeLessThanOrEqual(lattice.length / 10)
+  })
+})
+
+describe('Issue #32: jumping to a step', () => {
+  it('stepSettledAt_EachStep_ShowsThatStepStill', () => {
+    ZOOM_STEPS.forEach((_, step) => {
+      expect(zoomAt(stepSettledAt(step))).toBe(step)
+    })
+  })
+
+  it('stepSettledAt_FirstStep_PencilHasStoppedSliding', () => {
+    expect(pencilShiftAt(stepSettledAt(0))).toBe(0)
   })
 })
