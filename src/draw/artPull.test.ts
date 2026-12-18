@@ -1,29 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { checkedDrawing, pullPaths } from './artPull'
+import { checkedDrawing, pullRequest } from './artPull'
 import { emptyDrawing, serializeDrawing } from './drawing'
 
 describe('Issue #36: pulling an artist’s strokes into the repo', () => {
-  it('pullPaths_PlainNames_ReadTheUsersSceneAndWriteTheArtistsFile', () => {
-    expect(pullPaths('/srv/art/', 'sam', 'sam', 'zoom')).toEqual({
-      remotePath: '/srv/art/sam/zoom.json',
+  it('pullRequest_PlainNames_ExportsTheUsersSceneIntoTheArtistsFile', () => {
+    expect(pullRequest('sam', 'sam', 'zoom')).toEqual({
+      remoteCommand: ['sudo', '-n', 'export-drawing', 'sam', 'zoom'],
       localPath: 'art/zoom-sam.json',
     })
   })
 
-  it('pullPaths_UserWithShellCharacters_Throws', () => {
-    expect(() => pullPaths('/srv/art', 'sam;rm', 'sam', 'zoom')).toThrow()
+  it('pullRequest_UserWithShellCharacters_Throws', () => {
+    expect(() => pullRequest('sam;rm', 'sam', 'zoom')).toThrow()
   })
 
-  it('pullPaths_ArtistWithPathParts_Throws', () => {
-    expect(() => pullPaths('/srv/art', 'sam', '../zoom', 'zoom')).toThrow()
+  it('pullRequest_ArtistWithPathParts_Throws', () => {
+    expect(() => pullRequest('sam', '../zoom', 'zoom')).toThrow()
   })
 
-  it('pullPaths_EmptyArtist_ThrowsSoTheMainArtIsNeverOverwritten', () => {
-    expect(() => pullPaths('/srv/art', 'sam', '', 'zoom')).toThrow()
-  })
-
-  it('pullPaths_FolderThatClimbs_Throws', () => {
-    expect(() => pullPaths('/srv/../etc', 'sam', 'sam', 'zoom')).toThrow()
+  it('pullRequest_EmptyArtist_ThrowsSoTheMainArtIsNeverOverwritten', () => {
+    expect(() => pullRequest('sam', '', 'zoom')).toThrow()
   })
 
   it('checkedDrawing_NotADrawing_Throws', () => {
