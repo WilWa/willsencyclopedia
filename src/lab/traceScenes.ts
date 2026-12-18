@@ -1,9 +1,11 @@
 import type { Component } from 'vue'
 import type { ViewBox } from '../draw/drawing'
 import type { ScenePart } from '../draw/scene'
+import type { ReferencePhoto } from './referencePhoto'
 import AtomDraft from './AtomDraft.vue'
 import { ATOM_NAME, ATOM_PARTS, ATOM_VERSIONS_PER_PART, ATOM_VIEW_BOX } from './atomScene'
 import ZoomGuide from './matter/ZoomGuide.vue'
+import { ZOOM_PHOTOS } from './matter/zoomPhotos'
 import { ZOOM_NAME, ZOOM_PARTS, ZOOM_VERSIONS_PER_PART, ZOOM_VIEW_BOX } from './matter/zoomScene'
 
 /** What the tracing page needs to know about a scene. */
@@ -16,6 +18,8 @@ export interface TraceScene {
   guide: Component
   /** How long the draft runs before it repeats; a scene that does not move has none. */
   loopSeconds?: number
+  /** Real photos to show beside the guide, by part name. */
+  photos?: Partial<Record<string, ReferencePhoto>>
 }
 
 const ATOM_LOOP_SECONDS = 8
@@ -35,4 +39,5 @@ export const ZOOM_TRACE: TraceScene = {
   versionsPerPart: ZOOM_VERSIONS_PER_PART,
   parts: ZOOM_PARTS,
   guide: ZoomGuide,
+  photos: ZOOM_PHOTOS,
 }

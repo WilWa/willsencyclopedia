@@ -1,6 +1,14 @@
 {
   "extends": "@vue/tsconfig/tsconfig.dom.json",
-  "include": ["docs/.vitepress/**/*.ts", "docs/.vitepress/**/*.vue", "src/**/*.ts", "src/**/*.vue", "*.ts"],
+  "include": [
+    "docs/.vitepress/**/*.ts",
+    "docs/.vitepress/**/*.vue",
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "scripts/**/*.ts",
+    "draw/.vitepress/**/*.ts",
+    "*.ts"
+  ],
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,

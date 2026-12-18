@@ -1,3 +1,5 @@
 pnpm-lock.yaml
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+draw/.vitepress/cache/
+draw/.vitepress/dist/

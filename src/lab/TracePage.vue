@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { artUrl } from '../draw/artAddress'
 import {
   drawnTakes,
   emptyDrawing,
@@ -15,13 +16,14 @@ import { StrokeRecorder } from '../draw/recorder'
 import { copiesAt, penScaleOf } from '../draw/scene'
 import { pictureOf } from '../draw/picture'
 import { filledRows, shuffledStrokes } from '../draw/shuffle'
+import { creditOf } from './referencePhoto'
 import { INK_STYLE } from './inkStyle'
 import { animate } from './orbit'
 import type { TraceScene } from './traceScenes'
 
 const props = defineProps<{ scene: TraceScene }>()
 
-const ART_URL = `/__art/${props.scene.name}`
+const ART_URL = artUrl(import.meta.env.VITE_ART_BASE, props.scene.name)
 const FRAME_SECONDS = 0.125
 const BOIL_EVERY_SECONDS = 0.15
 const ERASE_RADIUS = 6
@@ -46,6 +48,7 @@ const redoStack: Drawing[] = []
 const canvas = ref<SVGSVGElement>()
 
 const part = computed(() => props.scene.parts[partIndex.value])
+const photo = computed(() => (part.value ? props.scene.photos?.[part.value.name] : undefined))
 const shownBox = computed(() => (previewing.value ? undefined : part.value?.traceViewBox) ?? props.scene.viewBox)
 const viewBox = computed(() => shownBox.value.join(' '))
 const penScale = computed(() => (part.value ? penScaleOf(part.value, props.scene.viewBox) : 1))
@@ -258,9 +261,26 @@ onMounted(() => {
   window.addEventListener('keydown', onKey)
   void load()
 })
+// The chosen picture stays in this browser tab: it is never uploaded or saved.
+const ownGuide = ref<string>()
+const ownGuideOpacity = ref(0.5)
+
+function useOwnGuide(event: Event): void {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  clearOwnGuide()
+  ownGuide.value = URL.createObjectURL(file)
+}
+
+function clearOwnGuide(): void {
+  if (ownGuide.value) URL.revokeObjectURL(ownGuide.value)
+  ownGuide.value = undefined
+}
+
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   stopPreview()
+  clearOwnGuide()
 })
 </script>
 
@@ -274,6 +294,12 @@ onBeforeUnmount(() => {
           {{ scenePart.label }}
         </label>
       </fieldset>
+      <figure v-if="photo" class="photo">
+        <img :src="photo.url" :alt="photo.caption" />
+        <figcaption>
+          <a :href="photo.source" target="_blank" rel="noopener noreferrer">{{ creditOf(photo) }}</a>
+        </figcaption>
+      </figure>
       <fieldset>
         <legend>Take (draw 2–3 for the wobble)</legend>
         <div class="row">
@@ -301,6 +327,17 @@ onBeforeUnmount(() => {
           <span>{{ frameSeconds.toFixed(3) }} s</span>
           <button aria-label="Next frame" @click="stepFrame(1)">▶</button>
         </div>
+      </fieldset>
+      <fieldset>
+        <legend>Your own picture underneath</legend>
+        <label class="file">
+          Use a picture as the guide
+          <input type="file" accept="image/*" @change="useOwnGuide" />
+        </label>
+        <template v-if="ownGuide">
+          <label>Faintness <input v-model.number="ownGuideOpacity" type="range" min="0" max="1" step="0.05" /></label>
+          <button @click="clearOwnGuide">Remove picture</button>
+        </template>
       </fieldset>
       <div class="row">
         <button @click="undo">Undo</button>
@@ -359,6 +396,17 @@ onBeforeUnmount(() => {
         </template>
       </template>
       <template v-else>
+        <image
+          v-if="ownGuide"
+          :href="ownGuide"
+          :x="shownBox[0]"
+          :y="shownBox[1]"
+          :width="shownBox[2]"
+          :height="shownBox[3]"
+          :opacity="ownGuideOpacity"
+          preserveAspectRatio="xMidYMid meet"
+          pointer-events="none"
+        />
         <g :opacity="draftOpacity" pointer-events="none">
           <component :is="scene.guide" :only="part?.name" :seconds="frameSeconds" />
         </g>
@@ -439,5 +487,20 @@ button.primary {
   overflow: hidden;
   border-radius: 6px;
   cursor: crosshair;
+}
+.photo {
+  margin: 0;
+}
+.photo img {
+  width: 100%;
+  border: 1px solid var(--vp-c-divider);
+}
+.photo figcaption {
+  font-size: 12px;
+  color: var(--vp-c-text-2);
+}
+.file input {
+  display: block;
+  margin-top: 4px;
 }
 </style>

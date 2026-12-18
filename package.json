@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:draw": "vitepress build draw",
+    "art:pull": "node scripts/pull-art.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
