@@ -10,7 +10,7 @@ export default defineConfig({
   description: 'Computer science from the ground up, one step at a time.',
   cleanUrls: true,
   srcExclude: isBuild ? ['lab/**'] : [],
-  vite: { plugins: [artSave(), zoomArt()] },
+  vite: { plugins: [artSave(), zoomArt(isBuild)] },
   themeConfig: {
     nav: [{ text: 'Start', link: '/01-matter/' }],
     sidebar: [

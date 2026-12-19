@@ -1,6 +1,6 @@
 import { parseDrawing } from './drawing.ts'
 
-const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/
+export const NAME = /^[a-z0-9][a-z0-9-]{0,31}$/
 
 export interface PullRequest {
   remoteCommand: string[]
