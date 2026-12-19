@@ -15,4 +15,5 @@ if (!user || !artist || !host) {
 const { remoteCommand, localPath } = pullRequest(user, artist, scene)
 const text = execFileSync('ssh', [host, ...remoteCommand], { encoding: 'utf8' })
 writeFileSync(localPath, checkedDrawing(text))
-console.log(`Wrote ${localPath}`)
+console.log(`Wrote ${localPath}. Preview it with ZOOM_ART=${localPath.slice('art/'.length)} pnpm dev.`)
+console.log('The artist name becomes public if this version is published: use a label, not a real name.')

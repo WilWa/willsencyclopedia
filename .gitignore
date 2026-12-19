@@ -3,3 +3,5 @@ docs/.vitepress/cache/
 docs/.vitepress/dist/
 draw/.vitepress/cache/
 draw/.vitepress/dist/
+# Pulled artists' drawings stay local until one is published; commit that one with git add -f.
+art/zoom-*.json
