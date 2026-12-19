@@ -29,6 +29,8 @@ const BOIL_EVERY_SECONDS = 0.15
 const ERASE_RADIUS = 6
 const MAX_UNDO = 100
 const PEN_ERASER_BUTTONS = 32
+// A pen's side button reports as the right button.
+const SIDE_BUTTON = 2
 const MOUSE_PRESSURE = 0.5
 
 const partNames = props.scene.parts.map((part) => part.name)
@@ -150,7 +152,8 @@ function toCanvas(event: PointerEvent): { x: number; y: number } {
   return { x: point.x, y: point.y }
 }
 
-const isEraser = (event: PointerEvent) => (event.buttons & PEN_ERASER_BUTTONS) !== 0
+const eraserOn = ref(false)
+const isEraser = (event: PointerEvent) => eraserOn.value || (event.buttons & (PEN_ERASER_BUTTONS | SIDE_BUTTON)) !== 0
 const pressureOf = (event: PointerEvent) => (event.pointerType === 'pen' ? event.pressure : MOUSE_PRESSURE)
 
 let recorder: StrokeRecorder | undefined
@@ -265,6 +268,12 @@ onMounted(() => {
 const ownGuide = ref<string>()
 const ownGuideOpacity = ref(0.5)
 
+const photoCard = ref(true)
+const photoUnderneath = ref(false)
+const photoOpacity = ref(0.5)
+const photoBig = ref<HTMLDialogElement>()
+const showPhotoBig = () => photoBig.value?.showModal()
+
 function useOwnGuide(event: Event): void {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
@@ -285,174 +294,201 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="trace">
-    <aside>
-      <fieldset>
-        <legend>Part</legend>
-        <label v-for="(scenePart, index) in scene.parts" :key="scenePart.name">
-          <input v-model="partIndex" type="radio" name="part" :value="index" />
+  <div class="trace" :style="{ '--paper-ratio': shownBox[2] / shownBox[3] }">
+    <header class="bar">
+      <select v-model="partIndex" aria-label="Part" class="part">
+        <option v-for="(scenePart, index) in scene.parts" :key="scenePart.name" :value="index">
           {{ scenePart.label }}
-        </label>
-      </fieldset>
-      <figure v-if="photo" class="photo">
-        <img :src="photo.url" :alt="photo.caption" />
-        <figcaption>
-          <a :href="photo.source" target="_blank" rel="noopener noreferrer">{{ creditOf(photo) }}</a>
-        </figcaption>
-      </figure>
-      <fieldset>
-        <legend>Take (draw 2–3 for the wobble)</legend>
-        <div class="row">
-          <button
-            v-for="(version, index) in drawing.parts[partIndex]?.versions ?? []"
-            :key="index"
-            :aria-pressed="index === versionIndex"
-            @click="versionIndex = index"
-          >
-            {{ index + 1 }}{{ version.strokes.length ? '' : ' (empty)' }}
-          </button>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Line</legend>
-        <label
-          >Thickness {{ penSize.toFixed(2) }} <input v-model.number="penSize" type="range" min="1" max="5" step="0.25"
-        /></label>
-      </fieldset>
-      <fieldset>
-        <legend>Draft underneath</legend>
-        <label>Faintness <input v-model.number="draftOpacity" type="range" min="0" max="1" step="0.05" /></label>
-        <div v-if="scene.loopSeconds" class="row">
-          <button aria-label="Previous frame" @click="stepFrame(-1)">◀</button>
-          <span>{{ frameSeconds.toFixed(3) }} s</span>
-          <button aria-label="Next frame" @click="stepFrame(1)">▶</button>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Your own picture underneath</legend>
-        <label class="file">
-          Use a picture as the guide
-          <input type="file" accept="image/*" @change="useOwnGuide" />
-        </label>
-        <template v-if="ownGuide">
-          <label>Faintness <input v-model.number="ownGuideOpacity" type="range" min="0" max="1" step="0.05" /></label>
-          <button @click="clearOwnGuide">Remove picture</button>
-        </template>
-      </fieldset>
+        </option>
+      </select>
+      <div class="row" role="group" aria-label="Take (draw 2–3 for the wobble)">
+        <button
+          v-for="(version, index) in drawing.parts[partIndex]?.versions ?? []"
+          :key="index"
+          :aria-pressed="index === versionIndex"
+          :title="version.strokes.length ? `Take ${index + 1}` : `Take ${index + 1} (empty)`"
+          @click="versionIndex = index"
+        >
+          {{ index + 1 }}{{ version.strokes.length ? '' : '·' }}
+        </button>
+      </div>
       <div class="row">
         <button @click="undo">Undo</button>
         <button @click="redo">Redo</button>
+        <button class="primary" @click="save">Save</button>
+        <button :aria-pressed="eraserOn" @click="eraserOn = !eraserOn">Eraser</button>
+        <button :aria-pressed="previewing" @click="togglePreview">{{ previewing ? 'Stop' : 'Preview' }}</button>
       </div>
       <div class="row">
-        <button class="primary" @click="save">Save</button>
-        <button :aria-pressed="previewing" @click="togglePreview">{{ previewing ? 'Stop preview' : 'Preview' }}</button>
-      </div>
-      <p class="status">{{ status }}{{ unsaved ? ' · unsaved changes' : '' }}</p>
-      <p class="hint">Pen draws, the pen's eraser end erases a stroke. Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save.</p>
-    </aside>
-    <svg
-      ref="canvas"
-      class="canvas"
-      :viewBox="viewBox"
-      :style="{ aspectRatio: `${shownBox[2]} / ${shownBox[3]}` }"
-      @pointerdown="onPointerDown"
-      @pointermove="onPointerMove"
-      @pointerup="onPointerUp"
-      @pointercancel="onPointerUp"
-      @contextmenu.prevent
-    >
-      <rect :x="shownBox[0]" :y="shownBox[1]" :width="shownBox[2]" :height="shownBox[3]" :fill="INK_STYLE.paper" />
-      <template v-if="previewing">
-        <defs>
-          <template v-for="shown in preview" :key="shown.id">
-            <image
-              v-if="shown.picture"
-              :id="shown.id"
-              :href="shown.picture.href"
-              :x="shown.picture.box[0]"
-              :y="shown.picture.box[1]"
-              :width="shown.picture.box[2]"
-              :height="shown.picture.box[3]"
-            />
-            <g v-else :id="shown.id" :fill="shown.fill">
-              <path
-                v-for="(d, coverIndex) in shown.covers"
-                :key="`cover-${coverIndex}`"
-                :d="d"
-                :fill="INK_STYLE.paper"
-              />
-              <path v-for="(d, strokeIndex) in shown.paths" :key="strokeIndex" :d="d" />
-            </g>
-          </template>
-        </defs>
-        <template v-for="shown in preview" :key="shown.id">
-          <use
-            v-for="(copy, copyIndex) in shown.copies"
-            :key="copyIndex"
-            :href="`#${shown.id}`"
-            :transform="`scale(${copy.scale ?? 1}) translate(${copy.x} ${copy.y})`"
-            :opacity="copy.opacity"
-          />
+        <template v-if="photo">
+          <button :aria-pressed="photoCard" @click="photoCard = !photoCard">Photo</button>
+          <button :aria-pressed="photoUnderneath" @click="photoUnderneath = !photoUnderneath">Photo underneath</button>
         </template>
-      </template>
-      <template v-else>
-        <image
-          v-if="ownGuide"
-          :href="ownGuide"
-          :x="shownBox[0]"
-          :y="shownBox[1]"
-          :width="shownBox[2]"
-          :height="shownBox[3]"
-          :opacity="ownGuideOpacity"
-          preserveAspectRatio="xMidYMid meet"
-          pointer-events="none"
-        />
-        <g :opacity="draftOpacity" pointer-events="none">
-          <component :is="scene.guide" :only="part?.name" :seconds="frameSeconds" />
-        </g>
-        <g
-          v-for="(take, index) in otherTakes"
-          :key="`o${index}`"
-          opacity="0.15"
-          :fill="INK_STYLE.ink"
-          pointer-events="none"
-        >
-          <path v-for="(stroke, strokeIndex) in take.strokes" :key="strokeIndex" :d="strokePath(stroke, tracePen)" />
-        </g>
-        <g :fill="inkOf(part?.ink ?? 'ink')">
-          <path
-            v-for="(stroke, index) in currentVersion?.strokes ?? []"
-            :key="index"
-            :d="strokePath(stroke, tracePen)"
+        <span v-else class="muted">No photo for this part</span>
+      </div>
+      <details class="more">
+        <summary>More</summary>
+        <div class="panel">
+          <label
+            >Line thickness {{ penSize.toFixed(2) }}
+            <input v-model.number="penSize" type="range" min="1" max="5" step="0.25"
+          /></label>
+          <label
+            >Draft faintness <input v-model.number="draftOpacity" type="range" min="0" max="1" step="0.05"
+          /></label>
+          <div v-if="scene.loopSeconds" class="row">
+            <button aria-label="Previous frame" @click="stepFrame(-1)">◀</button>
+            <span>{{ frameSeconds.toFixed(3) }} s</span>
+            <button aria-label="Next frame" @click="stepFrame(1)">▶</button>
+          </div>
+          <label v-if="photo"
+            >Photo faintness <input v-model.number="photoOpacity" type="range" min="0" max="1" step="0.05"
+          /></label>
+          <label class="file">
+            Your own picture underneath
+            <input type="file" accept="image/*" @change="useOwnGuide" />
+          </label>
+          <template v-if="ownGuide">
+            <label
+              >Picture faintness <input v-model.number="ownGuideOpacity" type="range" min="0" max="1" step="0.05"
+            /></label>
+            <button @click="clearOwnGuide">Remove picture</button>
+          </template>
+          <p class="muted">
+            Eraser on, the pen's side button or its eraser end erases a whole stroke. Ctrl+Z undo, Ctrl+Y redo, Ctrl+S
+            save.
+          </p>
+        </div>
+      </details>
+      <span class="muted status">{{ status }}{{ unsaved ? ' · unsaved' : '' }}</span>
+    </header>
+    <div class="stage">
+      <svg
+        ref="canvas"
+        class="canvas"
+        :viewBox="viewBox"
+        @pointerdown="onPointerDown"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerUp"
+        @contextmenu.prevent
+      >
+        <rect :x="shownBox[0]" :y="shownBox[1]" :width="shownBox[2]" :height="shownBox[3]" :fill="INK_STYLE.paper" />
+        <template v-if="previewing">
+          <defs>
+            <template v-for="shown in preview" :key="shown.id">
+              <image
+                v-if="shown.picture"
+                :id="shown.id"
+                :href="shown.picture.href"
+                :x="shown.picture.box[0]"
+                :y="shown.picture.box[1]"
+                :width="shown.picture.box[2]"
+                :height="shown.picture.box[3]"
+              />
+              <g v-else :id="shown.id" :fill="shown.fill">
+                <path
+                  v-for="(d, coverIndex) in shown.covers"
+                  :key="`cover-${coverIndex}`"
+                  :d="d"
+                  :fill="INK_STYLE.paper"
+                />
+                <path v-for="(d, strokeIndex) in shown.paths" :key="strokeIndex" :d="d" />
+              </g>
+            </template>
+          </defs>
+          <template v-for="shown in preview" :key="shown.id">
+            <use
+              v-for="(copy, copyIndex) in shown.copies"
+              :key="copyIndex"
+              :href="`#${shown.id}`"
+              :transform="`scale(${copy.scale ?? 1}) translate(${copy.x} ${copy.y})`"
+              :opacity="copy.opacity"
+            />
+          </template>
+        </template>
+        <template v-else>
+          <image
+            v-if="photo && photoUnderneath"
+            :href="photo.url"
+            :x="shownBox[0]"
+            :y="shownBox[1]"
+            :width="shownBox[2]"
+            :height="shownBox[3]"
+            :opacity="photoOpacity"
+            preserveAspectRatio="xMidYMid meet"
+            pointer-events="none"
           />
-          <path v-if="live" :d="strokePath(live, tracePen)" />
-        </g>
-      </template>
-    </svg>
+          <image
+            v-if="ownGuide"
+            :href="ownGuide"
+            :x="shownBox[0]"
+            :y="shownBox[1]"
+            :width="shownBox[2]"
+            :height="shownBox[3]"
+            :opacity="ownGuideOpacity"
+            preserveAspectRatio="xMidYMid meet"
+            pointer-events="none"
+          />
+          <g :opacity="draftOpacity" pointer-events="none">
+            <component :is="scene.guide" :only="part?.name" :seconds="frameSeconds" />
+          </g>
+          <g
+            v-for="(take, index) in otherTakes"
+            :key="`o${index}`"
+            opacity="0.15"
+            :fill="INK_STYLE.ink"
+            pointer-events="none"
+          >
+            <path v-for="(stroke, strokeIndex) in take.strokes" :key="strokeIndex" :d="strokePath(stroke, tracePen)" />
+          </g>
+          <g :fill="inkOf(part?.ink ?? 'ink')">
+            <path
+              v-for="(stroke, index) in currentVersion?.strokes ?? []"
+              :key="index"
+              :d="strokePath(stroke, tracePen)"
+            />
+            <path v-if="live" :d="strokePath(live, tracePen)" />
+          </g>
+        </template>
+      </svg>
+      <button v-if="photo && photoCard" class="photo-card" :title="photo.caption" @click="showPhotoBig">
+        <img :src="photo.url" :alt="photo.caption" />
+      </button>
+    </div>
+    <dialog v-if="photo" ref="photoBig" class="photo-big" @click="photoBig?.close()">
+      <img :src="photo.url" :alt="photo.caption" />
+      <p>
+        <a :href="photo.source" target="_blank" rel="noopener noreferrer" @click.stop>{{ creditOf(photo) }}</a>
+      </p>
+    </dialog>
   </div>
 </template>
 
 <style scoped>
 .trace {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  /* The drawing fills the screen, so the pen never has to scroll. */
+  height: 100dvh;
   user-select: none;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-aside {
-  display: grid;
-  gap: 12px;
   font-size: 14px;
 }
-fieldset {
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--vp-c-divider);
+  position: relative;
+}
+.part {
+  max-width: 100%;
+  min-height: 36px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 6px;
-  padding: 8px 10px;
-}
-label {
-  display: block;
-  padding: 3px 0;
+  padding: 0 8px;
 }
 .row {
   display: flex;
@@ -460,47 +496,97 @@ label {
   align-items: center;
   flex-wrap: wrap;
 }
-button {
+button,
+summary {
   border: 1px solid var(--vp-c-divider);
   border-radius: 6px;
   padding: 6px 12px;
   min-height: 36px;
+  cursor: pointer;
 }
 button[aria-pressed='true'],
 button.primary {
   background: var(--vp-c-brand-1);
   color: var(--vp-c-white);
 }
-.status,
-.hint {
-  margin: 0;
+.more summary {
+  list-style: none;
+}
+.more .panel {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 8px;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 16px));
+  padding: 10px 12px;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+}
+label {
+  display: block;
+}
+.file input {
+  display: block;
+  margin-top: 4px;
+}
+.muted {
   color: var(--vp-c-text-2);
+}
+.status {
+  margin-left: auto;
+}
+.stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  container-type: size;
 }
 .canvas {
   display: block;
-  margin-inline: auto;
-  width: auto;
-  max-width: 100%;
-  /* The whole drawing stays on screen, so the pen never has to scroll. */
-  max-height: calc(100vh - 120px);
+  /* As big as the space allows while keeping the part's shape. */
+  width: min(100cqw, 100cqh * var(--paper-ratio));
+  aspect-ratio: var(--paper-ratio);
   touch-action: none;
   overflow: hidden;
   border-radius: 6px;
   cursor: crosshair;
 }
-.photo {
-  margin: 0;
+.photo-card {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 0;
+  width: clamp(96px, 22cqmin, 220px);
+  background: var(--vp-c-bg);
+  overflow: hidden;
 }
-.photo img {
-  width: 100%;
-  border: 1px solid var(--vp-c-divider);
-}
-.photo figcaption {
-  font-size: 12px;
-  color: var(--vp-c-text-2);
-}
-.file input {
+.photo-card img {
   display: block;
-  margin-top: 4px;
+  width: 100%;
+}
+.photo-big {
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: 8px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+}
+.photo-big::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+.photo-big img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(96dvh - 80px);
+  margin-inline: auto;
+}
+.photo-big p {
+  margin: 6px 0 0;
+  font-size: 12px;
 }
 </style>
