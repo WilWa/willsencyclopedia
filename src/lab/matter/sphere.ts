@@ -119,3 +119,17 @@ export function project([x, y, z]: Vector, radius: number, spin: number, tilt: n
   const tippedZ = y * Math.sin(tilt) + turnedZ * Math.cos(tilt)
   return { x: turnedX * radius, y: -tippedY * radius, depth: tippedZ }
 }
+
+// Tipped a little toward the viewer, so the shells read as round and electrons pass in front and behind.
+export const ATOM_TILT = 0.38
+export const ELECTRON_RADIUS = 6
+export const BACK_OPACITY = 0.35
+const DEPTH_SIZE = 0.3
+
+/** How big and how solid something is at a depth: bigger in front, fainter behind. */
+export function depthLook(depth: number): { scale: number; opacity: number } {
+  return {
+    scale: 1 + DEPTH_SIZE * depth,
+    opacity: depth < 0 ? BACK_OPACITY + (1 - BACK_OPACITY) * (1 + depth) : 1,
+  }
+}

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { INK_STYLE } from '../inkStyle'
 import { NUCLEUS_RADIUS, element, shellCounts, shellRadius } from './shells'
 import { SHELL_CAPACITIES } from './shells'
-import { fillOrder, hazePoints, project } from './sphere'
+import { ATOM_TILT as TILT, BACK_OPACITY, ELECTRON_RADIUS, depthLook, fillOrder, hazePoints, project } from './sphere'
 
 const props = withDefaults(
   defineProps<{
@@ -21,11 +21,6 @@ const props = withDefaults(
   { arrived: undefined, landing: 1, spin: 0, highlightOuter: false, boilSeed: 1, nucleusRadius: NUCLEUS_RADIUS },
 )
 
-// Tipped a little toward the viewer, so the shells read as round and electrons pass in front and behind.
-const TILT = 0.38
-const ELECTRON_RADIUS = 6
-const DEPTH_SIZE = 0.3
-const BACK_OPACITY = 0.35
 const DROP_DISTANCE = 90
 // Each shell's cloud: a light stipple of where its electrons are likely to be.
 const HAZE_POINTS_PER_SHELL = [90, 170, 230, 260]
@@ -49,10 +44,11 @@ const electrons = computed(() =>
           const isNewest = filling.value && shell === outerShell.value && index === count - 1
           const radius = shellRadius(shell) + (isNewest ? (1 - props.landing) * DROP_DISTANCE : 0)
           const at = project(point, radius, props.spin, TILT)
+          const look = depthLook(at.depth)
           return {
             ...at,
-            size: ELECTRON_RADIUS * (1 + DEPTH_SIZE * at.depth),
-            opacity: at.depth < 0 ? BACK_OPACITY + (1 - BACK_OPACITY) * (1 + at.depth) : 1,
+            size: ELECTRON_RADIUS * look.scale,
+            opacity: look.opacity,
             fill: props.highlightOuter && shell === outerShell.value ? INK_STYLE.accent : INK_STYLE.ink,
           }
         }),
