@@ -5,14 +5,13 @@ aside: false
 ---
 
 <script setup>
-import TracePage from '../../src/lab/TracePage.vue'
-import { ZOOM_TRACE } from '../../src/lab/traceScenes'
+import TraceSteps from '../../src/lab/TraceSteps.vue'
 </script>
 
 <div style="padding: 16px 24px">
 
-# Trace: step 1, zoom to atoms
+# Trace: chapter 1 steps
 
-<TracePage :scene="ZOOM_TRACE" />
+<TraceSteps />
 
 </div>

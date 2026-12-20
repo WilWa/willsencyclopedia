@@ -286,6 +286,8 @@ function clearOwnGuide(): void {
   ownGuide.value = undefined
 }
 
+defineExpose({ unsaved })
+
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   stopPreview()
@@ -296,6 +298,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="trace" :style="{ '--paper-ratio': shownBox[2] / shownBox[3] }">
     <header class="bar">
+      <slot name="bar-start" />
       <select v-model="partIndex" aria-label="Part" class="part">
         <option v-for="(scenePart, index) in scene.parts" :key="scenePart.name" :value="index">
           {{ scenePart.label }}

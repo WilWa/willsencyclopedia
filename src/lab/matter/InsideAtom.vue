@@ -3,23 +3,24 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { INK_STYLE } from '../inkStyle'
 import { animate } from '../orbit'
 import SphereAtom from './SphereAtom.vue'
+import {
+  ATOM_CENTRE,
+  BALL_RADIUS,
+  CARBON_NUMBER,
+  INSET,
+  NUCLEUS_BALLS as balls,
+  atTrueScaleAt,
+  nucleusRadiusAt,
+  openAmountAt,
+  shrinkAt,
+  spinAt,
+} from './insideScene'
 import { CARBON, PROTON_TO_ELECTRON_MASS, atomToNucleus, nucleusAtWidth } from './scale'
-import { NUCLEUS_RADIUS, shellRadius } from './shells'
+import { NUCLEUS_RADIUS } from './shells'
 
-const ATOM_SECONDS = 3
-const OPEN_SECONDS = 5.5
-const SHRINK_SECONDS = 2
-const TRUE_SCALE_SECONDS = 4.5
-const CYCLE_SECONDS = ATOM_SECONDS + OPEN_SECONDS + SHRINK_SECONDS + TRUE_SCALE_SECONDS
-const SECONDS_PER_TURN = CYCLE_SECONDS
-const CARBON_NUMBER = 6
-const ATOM_X = -110
-const INSET = { x: 120, y: -40, r: 62 }
-const BALL_RADIUS = 13
+const ATOM_X = ATOM_CENTRE.x
 const FACTS_X = 20
 const STADIUM_METRES = 200
-// Which of the packed places hold protons, so they spread through the nucleus.
-const PROTON_PLACES = new Set([0, 2, 4, 6, 9, 11])
 
 const seconds = ref(0)
 let stop = () => undefined as void
@@ -30,39 +31,14 @@ onMounted(() => {
 })
 onBeforeUnmount(() => stop())
 
-const inCycle = computed(() => seconds.value % CYCLE_SECONDS)
-const spin = computed(() => (seconds.value / SECONDS_PER_TURN) * Math.PI * 2)
-const openAmount = computed(() => {
-  const into = inCycle.value - ATOM_SECONDS
-  if (into < 0) return 0
-  const fadeOut = inCycle.value - ATOM_SECONDS - OPEN_SECONDS
-  return Math.min(1, into / 0.6) * (1 - Math.min(1, Math.max(0, fadeOut / 0.4)))
-})
-const shrink = computed(() => {
-  const into = inCycle.value - ATOM_SECONDS - OPEN_SECONDS
-  return Math.min(1, Math.max(0, into / SHRINK_SECONDS))
-})
-// The whole atom, edge to edge, is the outer shell here.
-const atomRadius = shellRadius(1)
-const trueNucleusRadius = atomRadius / atomToNucleus()
-// Shrink by powers of ten, so the eye can follow it.
-const nucleusRadius = computed(() => NUCLEUS_RADIUS * (trueNucleusRadius / NUCLEUS_RADIUS) ** shrink.value)
-const atTrueScale = computed(() => shrink.value >= 1)
+const spin = computed(() => spinAt(seconds.value))
+const openAmount = computed(() => openAmountAt(seconds.value))
+const shrink = computed(() => shrinkAt(seconds.value))
+const nucleusRadius = computed(() => nucleusRadiusAt(seconds.value))
+const atTrueScale = computed(() => atTrueScaleAt(seconds.value))
 
 const ratio = Math.round(atomToNucleus() / 1000) * 1000
 const stadiumMillimetres = (nucleusAtWidth(STADIUM_METRES) * 1000).toFixed(1)
-
-// Twelve balls packed in a hexagonal pattern, nearest the middle first.
-const balls = Array.from({ length: 7 }, (_, row) =>
-  Array.from({ length: 7 }, (_, column) => ({
-    x: (column - 3 + (row % 2) / 2) * BALL_RADIUS * 1.9,
-    y: (row - 3) * BALL_RADIUS * 1.65,
-  })),
-)
-  .flat()
-  .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
-  .slice(0, CARBON.protons + CARBON.neutrons)
-  .map((ball, index) => ({ ...ball, proton: PROTON_PLACES.has(index) }))
 </script>
 
 <template>
@@ -73,7 +49,7 @@ const balls = Array.from({ length: 7 }, (_, row) =>
     aria-label="Inside a carbon atom: protons, neutrons and electrons, then the nucleus at true scale"
   >
     <rect x="-240" y="-180" width="480" height="360" :fill="INK_STYLE.paper" />
-    <g :transform="`translate(${ATOM_X} -10)`">
+    <g :transform="`translate(${ATOM_X} ${ATOM_CENTRE.y})`">
       <SphereAtom :atomic-number="CARBON_NUMBER" :spin="spin" :nucleus-radius="nucleusRadius" />
     </g>
 
@@ -130,7 +106,7 @@ const balls = Array.from({ length: 7 }, (_, row) =>
         <text x="20" y="10">{{ STADIUM_METRES }} m across, the nucleus</text>
         <text x="20" y="28">would be {{ stadiumMillimetres }} mm: a peppercorn</text>
         <text x="20" y="46">on the centre spot.</text>
-        <g :transform="`translate(${ATOM_X} -10)`" :stroke="INK_STYLE.accent" fill="none" stroke-width="2">
+        <g :transform="`translate(${ATOM_X} ${ATOM_CENTRE.y})`" :stroke="INK_STYLE.accent" fill="none" stroke-width="2">
           <path d="M44 -84 L6 -6 M6 -6 L17 -12 M6 -6 L6 -19" />
         </g>
         <text :x="ATOM_X + 30" y="-100" class="small" :fill="INK_STYLE.accent">nucleus here</text>
