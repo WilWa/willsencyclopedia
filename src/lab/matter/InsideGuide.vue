@@ -2,7 +2,15 @@
 import { computed } from 'vue'
 import { penScaleOf } from '../../draw/scene'
 import { INK_STYLE } from '../inkStyle'
-import { ATOM_CENTRE, BALL_RADIUS, INSET, INSIDE_PARTS, INSIDE_VIEW_BOX, type InsidePartName } from './insideScene'
+import {
+  ATOM_CENTRE,
+  BALL_RADIUS,
+  INSET,
+  INSIDE_PARTS,
+  INSIDE_VIEW_BOX,
+  SPECK_RADIUS,
+  type InsidePartName,
+} from './insideScene'
 import { NUCLEUS_RADIUS, shellRadius } from './shells'
 import { ATOM_TILT, ELECTRON_RADIUS } from './sphere'
 
@@ -39,6 +47,7 @@ const lineWidth = computed(() => DRAFT_LINE * (part.value ? penScaleOf(part.valu
       <path :d="`M-5 0 H5 M0 -5 V5`" />
     </template>
     <circle v-else-if="name === 'neutron'" :r="BALL_RADIUS" />
+    <circle v-else-if="name === 'speck'" :r="SPECK_RADIUS" :fill="INK_STYLE.ink" />
     <path
       v-else-if="name === 'pointer'"
       :d="POINTER"

@@ -17,8 +17,23 @@ const props = withDefaults(
     highlightOuter?: boolean
     boilSeed?: number
     nucleusRadius?: number
+    /** Electrons per shell, for elements past the simple 2-8-8 rule; worked out from the atomic number when left out. */
+    counts?: number[]
+    /** A shell (1 = innermost) to draw in the highlight colour. */
+    litShell?: number
+    symbol?: string
   }>(),
-  { arrived: undefined, landing: 1, spin: 0, highlightOuter: false, boilSeed: 1, nucleusRadius: NUCLEUS_RADIUS },
+  {
+    arrived: undefined,
+    landing: 1,
+    spin: 0,
+    highlightOuter: false,
+    boilSeed: 1,
+    nucleusRadius: NUCLEUS_RADIUS,
+    counts: undefined,
+    litShell: undefined,
+    symbol: undefined,
+  },
 )
 
 const DROP_DISTANCE = 90
@@ -30,15 +45,17 @@ const HAZE_OPACITY = 0.3
 
 const filterId = `sphere-wobble-${Math.random().toString(36).slice(2)}`
 const current = computed(() => Math.max(1, props.arrived ?? props.atomicNumber))
-const shells = computed(() => shellCounts(current.value))
+const shells = computed(() => props.counts ?? shellCounts(current.value))
 const outerShell = computed(() => shells.value.length - 1)
-const symbol = computed(() => element(current.value).symbol)
+const symbol = computed(() => props.symbol ?? element(current.value).symbol)
+const isLit = (shell: number) =>
+  props.litShell === undefined ? props.highlightOuter && shell === outerShell.value : props.litShell === shell + 1
 const filling = computed(() => props.arrived !== undefined && props.landing < 1)
 
 const electrons = computed(() =>
   shells.value
     .flatMap((count, shell) =>
-      fillOrder(SHELL_CAPACITIES[shell] ?? 8)
+      fillOrder(Math.max(count, SHELL_CAPACITIES[shell] ?? 0))
         .slice(0, count)
         .map((point, index) => {
           const isNewest = filling.value && shell === outerShell.value && index === count - 1
@@ -49,7 +66,7 @@ const electrons = computed(() =>
             ...at,
             size: ELECTRON_RADIUS * look.scale,
             opacity: look.opacity,
-            fill: props.highlightOuter && shell === outerShell.value ? INK_STYLE.accent : INK_STYLE.ink,
+            fill: isLit(shell) ? INK_STYLE.accent : INK_STYLE.ink,
           }
         }),
     )
@@ -71,8 +88,7 @@ const haze = computed(() =>
 )
 const behind = computed(() => electrons.value.filter((electron) => electron.depth < 0))
 const inFront = computed(() => electrons.value.filter((electron) => electron.depth >= 0))
-const shellInk = (shell: number) =>
-  props.highlightOuter && shell === outerShell.value ? INK_STYLE.accent : INK_STYLE.ink
+const shellInk = (shell: number) => (isLit(shell) ? INK_STYLE.accent : INK_STYLE.ink)
 </script>
 
 <template>

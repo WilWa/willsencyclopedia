@@ -39,6 +39,16 @@ describe('Issue #7: electrons spread over a round shell', () => {
     expect(() => spreadOnSphere(9)).toThrow(RangeError)
   })
 
+  it('fillOrder_ThirtyTwoPlaces_SpreadsEveryElectronApart', () => {
+    const order = fillOrder(32)
+
+    const closest = Math.min(
+      ...order.flatMap((a, i) => order.slice(i + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))),
+    )
+    expect(order).toHaveLength(32)
+    expect(closest).toBeGreaterThan(0.3)
+  })
+
   it('fillOrder_EightPlaces_UsesEachPlaceOnce', () => {
     const order = fillOrder(8)
 

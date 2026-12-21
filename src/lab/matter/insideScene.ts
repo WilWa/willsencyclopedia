@@ -93,7 +93,10 @@ export function electronSpotsAt(seconds: number): ElectronSpot[] {
     .sort((a, b) => a.depth - b.depth)
 }
 
-export type InsidePartName = 'shell' | 'electron' | 'nucleus' | 'magnifier' | 'proton' | 'neutron' | 'pointer'
+export type InsidePartName = 'shell' | 'electron' | 'nucleus' | 'magnifier' | 'proton' | 'neutron' | 'pointer' | 'speck'
+
+// The cloud page's mark for where an electron turned up; this scene's own animation never shows it.
+export const SPECK_RADIUS = 1.5
 
 // The drawing is scaled about the page's origin and then moved, so a spot is given in the copy's own scaled units.
 const placedAt = (centre: Placement, scale: number, opacity = 1): Placement => ({
@@ -155,4 +158,7 @@ export const INSIDE_PARTS: ScenePart[] = [
     (seconds) => [{ ...atItsPlace, opacity: atTrueScaleAt(seconds) ? 1 : 0 }],
     { ink: 'accent' },
   ),
+  part('speck', 'One speck: where an electron turned up (for the cloud page)', () => [], {
+    traceViewBox: closeUp(SPECK_RADIUS * 4),
+  }),
 ]

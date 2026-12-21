@@ -1,5 +1,8 @@
 export type Vector = [x: number, y: number, z: number]
 
+/** How fast every drawn atom turns on its own, so its depth shows. */
+export const ATOM_TURNS_PER_SECOND = 0.08
+
 const normalize = ([x, y, z]: Vector): Vector => {
   const length = Math.hypot(x, y, z) || 1
   return [x / length, y / length, z / length]
@@ -57,6 +60,18 @@ export function spreadOnSphere(count: number): Vector[] {
   }
 }
 
+const LARGEST_SETTLED_SHELL = 8
+
+// Past 8, a golden spiral spreads points evenly enough; nobody can count 18 or 32 by eye anyway.
+function goldenSpiral(count: number): Vector[] {
+  return Array.from({ length: count }, (_, index) => {
+    const y = 1 - ((index + 0.5) / count) * 2
+    const ring = Math.sqrt(1 - y * y)
+    const angle = index * GOLDEN_ANGLE
+    return [Math.cos(angle) * ring, y, Math.sin(angle) * ring] as Vector
+  })
+}
+
 const angleBetween = (a: Vector, b: Vector) =>
   Math.acos(Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])))
 
@@ -65,7 +80,7 @@ const angleBetween = (a: Vector, b: Vector) =>
  * taken, so a part-filled shell is spread evenly and nothing has to move when another electron arrives.
  */
 export function fillOrder(capacity: number): Vector[] {
-  const places = spreadOnSphere(capacity)
+  const places = capacity <= LARGEST_SETTLED_SHELL ? spreadOnSphere(capacity) : goldenSpiral(capacity)
   const order: Vector[] = places.slice(0, 1)
   const left = places.slice(1)
   while (left.length > 0) {

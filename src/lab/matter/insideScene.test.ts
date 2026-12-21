@@ -75,3 +75,10 @@ describe('Issue #44: tracing step 2, inside an atom', () => {
     expect(partNamed('pointer').placementsAt(late)[0]!.opacity).toBe(1)
   })
 })
+
+describe('Issue #63: a speck to trace for the cloud page', () => {
+  it('placementsAt_Speck_StaysOutOfThisScenesAnimation', () => {
+    expect(partNamed('speck').placementsAt(0)).toHaveLength(0)
+    expect(partNamed('speck').traceViewBox).toBeDefined()
+  })
+})
