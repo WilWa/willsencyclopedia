@@ -7,6 +7,7 @@ export default defineConfigWithVueTs(
       'node_modules/**',
       'docs/.vitepress/cache/**',
       'docs/.vitepress/dist/**',
+      'docs/.vitepress/dist-preview/**',
       'draw/.vitepress/cache/**',
       'draw/.vitepress/dist/**',
     ],
