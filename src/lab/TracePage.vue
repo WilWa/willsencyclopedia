@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { artUrl } from '../draw/artAddress'
+import { parseProgress, progressUrl, takesOf, type ArtistProgress } from '../draw/progress'
 import {
   drawnTakes,
   emptyDrawing,
@@ -44,6 +45,7 @@ const previewing = ref(false)
 const previewSeconds = ref(0)
 const status = ref('Loading…')
 const unsaved = ref(false)
+const progress = ref<ArtistProgress[]>()
 const live = shallowRef<Stroke>()
 const undoStack: Drawing[] = []
 const redoStack: Drawing[] = []
@@ -223,6 +225,12 @@ async function load(): Promise<void> {
   status.value = loaded ? 'Loaded' : `Could not load (${response.status})`
 }
 
+// The local dev server has no progress, so the panel only shows on the house site.
+async function loadProgress(): Promise<void> {
+  const response = await fetch(progressUrl(ART_URL))
+  progress.value = response.ok ? parseProgress(await response.text()) : undefined
+}
+
 async function save(): Promise<void> {
   status.value = 'Saving…'
   const response = await fetch(ART_URL, {
@@ -232,6 +240,7 @@ async function save(): Promise<void> {
   })
   unsaved.value = !response.ok
   status.value = response.ok ? `Saved ${new Date().toLocaleTimeString()}` : `Save failed (${response.status})`
+  if (response.ok) void loadProgress()
 }
 
 function onKey(event: KeyboardEvent): void {
@@ -263,6 +272,7 @@ function togglePreview(): void {
 onMounted(() => {
   window.addEventListener('keydown', onKey)
   void load()
+  void loadProgress()
 })
 // The chosen picture stays in this browser tab: it is never uploaded or saved.
 const ownGuide = ref<string>()
@@ -329,6 +339,36 @@ onBeforeUnmount(() => {
         </template>
         <span v-else class="muted">No photo for this part</span>
       </div>
+      <details v-if="progress" class="more">
+        <summary>Progress</summary>
+        <div class="panel">
+          <p v-if="progress.length === 0" class="muted">Nothing saved yet</p>
+          <table v-else class="progress">
+            <thead>
+              <tr>
+                <th>Part</th>
+                <th v-for="artist in progress" :key="artist.artist">
+                  {{ progress.length > 1 ? artist.artist : 'Takes' }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="scenePart in scene.parts" :key="scenePart.name">
+                <th>{{ scenePart.label }}</th>
+                <td v-for="artist in progress" :key="artist.artist">
+                  {{ takesOf(artist, scenePart.name) }} / {{ scene.versionsPerPart }}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Saved</th>
+                <td v-for="artist in progress" :key="artist.artist">{{ new Date(artist.savedAt).toLocaleString() }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </details>
       <details class="more">
         <summary>More</summary>
         <div class="panel">
@@ -511,6 +551,18 @@ button[aria-pressed='true'],
 button.primary {
   background: var(--vp-c-brand-1);
   color: var(--vp-c-white);
+}
+.progress {
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.progress th,
+.progress td {
+  padding: 2px 8px;
+  text-align: left;
+}
+.progress td {
+  font-variant-numeric: tabular-nums;
 }
 .more summary {
   list-style: none;
