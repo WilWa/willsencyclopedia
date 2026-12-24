@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "build:draw": "vitepress build draw",
+    "build:preview": "vitepress build docs --base /encyclopedia/ --outDir docs/.vitepress/dist-preview",
     "art:pull": "node scripts/pull-art.ts"
   },
   "devDependencies": {
