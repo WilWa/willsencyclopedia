@@ -1,5 +1,10 @@
 # 1. Matter
 
-Atoms, electrons, charge and current: where computing starts. This step is being written.
+<script setup>
+import ChapterSteps from '../../src/chapters/ChapterSteps.vue'
+import { data as steps } from './steps.data'
+</script>
 
-[Zoom to atoms](./01-zoom): a pencil line, ten times closer at each step.
+Atoms, electrons, charge and current: where computing starts.
+
+<ChapterSteps :steps="steps" />
