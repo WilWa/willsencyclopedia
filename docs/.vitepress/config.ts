@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import { artSave } from './artSave'
-import { zoomArt } from './zoomArt'
+import { sceneArt } from './sceneArt'
 
 // Lab pages are for trying out visuals locally; they never go into the published site.
 const isBuild = process.argv.includes('build')
@@ -34,7 +34,7 @@ export default defineConfig({
   description: 'Computer science from the ground up, one step at a time.',
   cleanUrls: true,
   srcExclude: isBuild && !isPreview ? ['lab/**'] : [],
-  vite: { plugins: [artSave(), zoomArt(isBuild)] },
+  vite: { plugins: [artSave(), sceneArt(isBuild)] },
   themeConfig: {
     nav: [{ text: 'Start', link: '/01-matter/' }],
     sidebar: isPreview ? [...chapters, { text: 'Lab (members only)', collapsed: true, items: labPages() }] : chapters,
