@@ -1,7 +1,10 @@
 # Zoom to atoms
 
 <script setup>
-import ZoomToAtoms from '../../src/matter/ZoomToAtoms.vue'
+import art from 'virtual:scene-art/zoom'
+import ScenePlayer from '../../src/steps/ScenePlayer.vue'
+import ZoomScaleBar from '../../src/steps/ZoomScaleBar.vue'
+import { ZOOM_STEP } from '../../src/steps/zoomStep'
 
 // Draft captions, one per step. Will rewrites these.
 const captions = [
@@ -17,4 +20,6 @@ const captions = [
 
 A pencil line, ten times closer at each step.
 
-<ZoomToAtoms :captions="captions" />
+<ScenePlayer :scene="ZOOM_STEP" :art="art" :captions="captions">
+  <template #overlay="{ seconds }"><ZoomScaleBar :seconds="seconds" /></template>
+</ScenePlayer>

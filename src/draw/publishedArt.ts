@@ -5,6 +5,15 @@ export const PUBLISHED_ART = { zoom: 'zoom.json' } as const
 
 export type PublishedScene = keyof typeof PUBLISHED_ART
 
+export function isPublishedScene(name: string): name is PublishedScene {
+  return Object.hasOwn(PUBLISHED_ART, name)
+}
+
+/** The environment variable that names another artist's file to preview on the dev server, such as ZOOM_ART. */
+export function previewSettingFor(scene: PublishedScene): string {
+  return `${scene.toUpperCase()}_ART`
+}
+
 /** A scene's own file, or one pulled for an artist: `zoom.json` or `zoom-<artist>.json`, never a path. */
 export function isArtFileName(scene: PublishedScene, fileName: string): boolean {
   if (fileName === `${scene}.json`) return true
