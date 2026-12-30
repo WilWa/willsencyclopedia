@@ -3,7 +3,7 @@ import type { ViewBox } from './drawing'
 import { copiesAt, type Ink, type Placement, type ScenePart } from './scene'
 import type { Move } from './shuffle'
 
-const BOIL_EVERY_SECONDS = 0.15
+export const BOIL_EVERY_SECONDS = 0.15
 // Hundreds of copies of a filled shape are slow to paint; a picture of it is quick to stamp.
 const MANY_COPIES = 50
 // Published parts are traced in place, so when a take was drawn doesn't move its copies.
