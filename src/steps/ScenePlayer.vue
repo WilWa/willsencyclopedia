@@ -48,7 +48,7 @@ const caption = computed(() => props.captions[stop.value] ?? '')
 
 <template>
   <figure class="player">
-    <SceneFrame :scene="scene" :art="art" :seconds="seconds" :label="`${scene.title}, step ${stop + 1}: ${caption}`">
+    <SceneFrame :scene="scene" :art="art" :seconds="seconds" :label="`${scene.title}, view ${stop + 1}: ${caption}`">
       <slot name="overlay" :seconds="seconds" />
     </SceneFrame>
     <figcaption>
@@ -57,7 +57,7 @@ const caption = computed(() => props.captions[stop.value] ?? '')
     <div class="controls">
       <button type="button" @click="playing ? pause() : play()">{{ playing ? 'Pause' : 'Play' }}</button>
       <label>
-        Step {{ stop + 1 }} of {{ stopCount }}
+        View {{ stop + 1 }} of {{ stopCount }}
         <input
           type="range"
           min="0"

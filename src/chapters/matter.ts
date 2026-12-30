@@ -1,6 +1,7 @@
 import type { Chapter } from './chapter'
 
 export const MATTER: Chapter = {
+  number: 1,
   title: 'Matter',
   link: '/01-matter/',
   steps: [

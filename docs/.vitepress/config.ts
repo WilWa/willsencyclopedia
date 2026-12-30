@@ -6,6 +6,7 @@ import { MATTER } from '../../src/chapters/matter'
 import { buildModeOf } from '../../src/site/buildMode'
 import { artSave } from './artSave'
 import { sceneArt } from './sceneArt'
+import { addStepLinks } from './stepLinks'
 
 // Lab pages are for trying out visuals locally; they never go into the published site.
 const { isBuild, isPreview, showsLab } = buildModeOf(process.argv)
@@ -25,7 +26,7 @@ function labPages(): DefaultTheme.SidebarItem[] {
 const chapters: DefaultTheme.SidebarItem[] = [
   {
     text: 'Computer science',
-    items: [{ text: `1. ${MATTER.title}`, link: MATTER.link, items: finalSteps(MATTER) }],
+    items: [{ text: `${MATTER.number}. ${MATTER.title}`, link: MATTER.link, items: finalSteps(MATTER) }],
   },
 ]
 
@@ -34,6 +35,7 @@ export default defineConfig({
   description: 'Computer science from the ground up, one step at a time.',
   cleanUrls: true,
   srcExclude: showsLab ? [] : ['lab/**'],
+  transformPageData: addStepLinks,
   vite: { plugins: [artSave(), sceneArt(isBuild)] },
   themeConfig: {
     nav: [{ text: 'Start', link: '/01-matter/' }],

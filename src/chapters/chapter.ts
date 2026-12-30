@@ -7,9 +7,15 @@ export interface ChapterStep {
 }
 
 export interface Chapter {
+  number: number
   title: string
   link: string
   steps: ChapterStep[]
+}
+
+export interface StepLink {
+  text: string
+  link: string
 }
 
 export interface ListedStep {
@@ -26,6 +32,6 @@ export function listedSteps(chapter: Chapter, showsDrafts: boolean): ListedStep[
   })
 }
 
-export function finalSteps(chapter: Chapter): { text: string; link: string }[] {
+export function finalSteps(chapter: Chapter): StepLink[] {
   return chapter.steps.flatMap(({ title, final }) => (final ? [{ text: title, link: final }] : []))
 }
