@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { INK_STYLE } from '../inkStyle'
+import { INK_STYLE, accentName } from '../inkStyle'
 import { animate } from '../orbit'
 import FlatAtom from './FlatAtom.vue'
 import { SODIUM } from './bonds'
@@ -68,7 +68,7 @@ const electrons = computed(() =>
     />
     <g class="facts" :fill="INK_STYLE.ink" text-anchor="middle">
       <text x="0" y="104" class="headline">Sodium metal</text>
-      <text x="0" y="128">Each atom's one outer electron (blue) comes loose.</text>
+      <text x="0" y="128">Each atom's one outer electron ({{ accentName }}) comes loose.</text>
       <text x="0" y="148">
         {{ cores.length }} cores (+) and {{ electronCount }} loose electrons (−): still neutral.
       </text>

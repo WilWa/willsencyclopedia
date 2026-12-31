@@ -154,7 +154,7 @@ export const INSIDE_PARTS: ScenePart[] = [
   part('neutron', 'One neutron (copied onto all six)', ballsAt(false), { traceViewBox: closeUp(BALL_RADIUS) }),
   part(
     'pointer',
-    'The arrow to the nucleus (blue)',
+    'The arrow to the nucleus (accent color)',
     (seconds) => [{ ...atItsPlace, opacity: atTrueScaleAt(seconds) ? 1 : 0 }],
     { ink: 'accent' },
   ),

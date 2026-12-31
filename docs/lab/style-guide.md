@@ -25,7 +25,8 @@ Rules for every picture: the drafts made in code, and the finals drawn by hand f
 ## Color
 
 - Ink on warm paper.
-- Blue marks the thing to look at. One thing at a time.
+- The accent marks the thing to look at. One thing at a time.
+- The accent is blue unless the reader picks another, so a caption never names a fixed color.
 
 <ColourSwatches />
 

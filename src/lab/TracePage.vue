@@ -106,7 +106,7 @@ const preview = computed(() =>
     const picture =
       box && copies.length > MANY_COPIES
         ? {
-            href: pictureOf(paths, box, (context) => {
+            href: pictureOf(paths, fill, box, (context) => {
               context.fillStyle = INK_STYLE.paper
               covers.forEach((d) => context.fill(new Path2D(d)))
               context.fillStyle = fill

@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { INK_STYLE } from '../inkStyle'
 import { contrastOf } from './contrast'
 
-const { paper, ink, accent } = INK_STYLE
-const swatches = [
+const { paper, ink } = INK_STYLE
+const onPaper = (colour: string) => `${contrastOf(colour, paper).toFixed(1)}:1 on paper`
+const swatches = computed(() => [
   { name: 'Paper', colour: paper, text: ink, note: 'the background' },
-  { name: 'Ink', colour: ink, text: paper, note: `${contrastOf(ink, paper).toFixed(1)}:1 on paper` },
-  { name: 'Accent', colour: accent, text: paper, note: `${contrastOf(accent, paper).toFixed(1)}:1 on paper` },
-]
+  { name: 'Ink', colour: ink, text: paper, note: onPaper(ink) },
+  { name: 'Accent', colour: INK_STYLE.accent, text: paper, note: onPaper(INK_STYLE.accent) },
+])
 </script>
 
 <template>

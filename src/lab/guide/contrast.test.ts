@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INK_STYLE } from '../inkStyle'
+import { ACCENTS, INK_STYLE } from '../inkStyle'
 import { contrastOf } from './contrast'
 
 const READABLE_TEXT = 4.5
@@ -13,7 +13,13 @@ describe('Issue #5: the style guide colours stay readable', () => {
     expect(contrastOf(INK_STYLE.ink, INK_STYLE.paper)).toBe(contrastOf(INK_STYLE.paper, INK_STYLE.ink))
   })
 
-  it.each(['ink', 'accent'] as const)('contrastOf_%sOnPaper_IsReadable', (name) => {
-    expect(contrastOf(INK_STYLE[name], INK_STYLE.paper)).toBeGreaterThanOrEqual(READABLE_TEXT)
+  it('contrastOf_InkOnPaper_IsReadable', () => {
+    expect(contrastOf(INK_STYLE.ink, INK_STYLE.paper)).toBeGreaterThanOrEqual(READABLE_TEXT)
+  })
+})
+
+describe('Issue #47: every accent the reader can pick stays readable', () => {
+  it.each(Object.entries(ACCENTS))('contrastOf_%sOnPaper_IsReadable', (_name, colour) => {
+    expect(contrastOf(colour, INK_STYLE.paper)).toBeGreaterThanOrEqual(READABLE_TEXT)
   })
 })
