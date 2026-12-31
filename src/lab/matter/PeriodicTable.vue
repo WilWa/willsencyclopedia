@@ -229,12 +229,12 @@ const legend = Array.from({ length: SHADE_LEVELS }, (_, level) => ({
   border: 1px solid #2a2622;
   border-radius: 4px;
   padding: 2px 10px;
-  background: #f3ecdc;
+  background: v-bind('INK_STYLE.paper');
   color: #2a2622;
 }
 .choose button[aria-pressed='true'] {
   background: #2a2622;
-  color: #f3ecdc;
+  color: v-bind('INK_STYLE.paper');
 }
 .sources {
   font-size: 13px;
