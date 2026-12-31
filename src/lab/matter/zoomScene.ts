@@ -1,5 +1,6 @@
 import type { ViewBox } from '../../draw/drawing'
-import type { Placement, ScenePart } from '../../draw/scene'
+import type { PenShading } from '../../draw/penShading'
+import type { BodyArea, Placement, ScenePart } from '../../draw/scene'
 import { GRAPHITE_BOND_NM, GRAPHITE_LAYER_NM, ZOOM_STEPS, graphiteLayer } from './scale'
 
 export const ZOOM_NAME = 'zoom'
@@ -155,33 +156,75 @@ export function pencilShiftAt(seconds: number): number {
   return -PENCIL_SLIDE_UNITS * (1 - slowingDown)
 }
 
+const PAPER: PenShading = { shadow: 'top', lightest: 0.2, darkest: 0.95, angle: 4, length: 14 }
+const WOOD: PenShading = { shadow: 'right', lightest: 0, darkest: 1, angle: 82, length: 13 }
+const GRAPHITE_TIP: PenShading = {
+  shadow: 'right',
+  lightest: 0.05,
+  darkest: 1.6,
+  angle: 68,
+  spacing: 1.2,
+  length: 8,
+}
+const FIBRE: PenShading = { shadow: 'underside', lightest: 0.1, darkest: 1, angle: 78, length: 7 }
+// Lighter where graphite is rubbed on, so its streaks stand out.
+const RUBBED_FIBRE: PenShading = { ...FIBRE, lightest: 0, darkest: 0.6 }
+const FLAKE: PenShading = { shadow: 'lower right', lightest: 0, darkest: 1.1, angle: 62 }
+const FLAKE_EDGE: PenShading = { shadow: 'bottom', lightest: 0.15, darkest: 1, angle: 86, length: 9 }
+const CARBON: PenShading = { shadow: 'ball', lightest: 0.1, darkest: 0.95, angle: 50, spacing: 1.7, length: 5 }
+
+const PENCIL_OUTLINE = [2, 1, 0]
+const TIP_LINE = 3
+
 function slidingPencil(): ScenePart {
   const pencil = stepPart('pencil', '1 mm: pencil tip (slides across the paper)', 0)
   return {
     ...pencil,
+    body: [
+      { around: PENCIL_OUTLINE, shading: WOOD },
+      { around: PENCIL_OUTLINE, from: TIP_LINE, shading: GRAPHITE_TIP },
+    ],
+    linesShown: TIP_LINE + 1,
     placementsAt: (seconds) =>
       pencil.placementsAt(seconds).map((spot) => ({ ...spot, x: spot.x + pencilShiftAt(seconds) })),
   }
 }
 
+// Each fibre is drawn as two lines, its upper and lower edge.
+const FIBRES: BodyArea[] = [
+  { around: [0, 1], shading: FIBRE },
+  { around: [2, 3], shading: RUBBED_FIBRE },
+  { around: [4, 5], shading: RUBBED_FIBRE },
+  { around: [6, 7], shading: RUBBED_FIBRE },
+  { around: [8, 9], shading: FIBRE },
+]
+
 export const ZOOM_PARTS: ScenePart[] = [
-  stepPart('paper', '1 mm: the paper', 0),
+  { ...stepPart('paper', '1 mm: the paper', 0), body: [{ below: 0, shading: PAPER }] },
   slidingPencil(),
-  stepPart('fibres', '100 µm: paper fibres', 1),
+  { ...stepPart('fibres', '100 µm: paper fibres', 1), body: FIBRES },
   stepPart('smear', '100 µm: graphite smear (shade over the fibres)', 1),
-  stepPart('flake', '10 µm: one flake', 2),
-  stepPart('edge', '1 µm: the flake’s edge', 3),
+  { ...stepPart('flake', '10 µm: one flake', 2), body: [{ around: [1, 0], shading: FLAKE }] },
+  { ...stepPart('edge', '1 µm: the flake’s edge', 3), body: [{ below: 0, shading: FLAKE_EDGE }] },
   { ...stepPart('layers', '100 nm: layers like pages (drawn lines repeat down the rows)', 4), rows: fineLayers },
-  stepPart('atom', '10 nm: one atom (copied into the rows)', 5, atomRows, closeUp(ATOM_DOT_RADIUS)),
-  stepPart(
-    'fork',
-    '1 nm: three bonds from one corner (copied onto every other corner)',
-    6,
-    forkCorners,
-    closeUp(FORK_TRACE_RADIUS),
-  ),
+  {
+    ...stepPart('atom', '10 nm: one atom (copied into the rows)', 5, atomRows, closeUp(ATOM_DOT_RADIUS)),
+    neverStill: true,
+  },
+  {
+    ...stepPart(
+      'fork',
+      '1 nm: three bonds from one corner (copied onto every other corner)',
+      6,
+      forkCorners,
+      closeUp(FORK_TRACE_RADIUS),
+    ),
+    neverStill: true,
+  },
   {
     ...stepPart('carbon', '1 nm: one carbon atom (copied onto each corner)', 6, lattice, closeUp(CARBON_RADIUS)),
     coversBelow: true,
+    neverStill: true,
+    body: { inside: CARBON },
   },
 ]

@@ -1,4 +1,5 @@
 import type { Point, Stroke } from './drawing'
+import { randomFor } from './random'
 
 const DIRECTION_STEP_DEGREES = 30
 const DIRECTIONS = 180 / DIRECTION_STEP_DEGREES
@@ -18,17 +19,6 @@ function directionOf(stroke: Stroke): number {
   if (!first || !last) return 0
   const degrees = (Math.atan2(last[1] - first[1], last[0] - first[0]) * 180) / Math.PI
   return ((Math.round(degrees / DIRECTION_STEP_DEGREES) % DIRECTIONS) + DIRECTIONS) % DIRECTIONS
-}
-
-/** A small repeatable random source, so a given frame always shuffles the same way. */
-function randomFor(seed: number): () => number {
-  let state = (seed * 2654435761) >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
-  }
 }
 
 /** Where one drawn stroke goes: its middle placed at x, y, and turned end to end when `turned`. */

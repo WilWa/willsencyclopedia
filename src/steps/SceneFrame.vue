@@ -5,10 +5,16 @@ import { pictureOf } from '../draw/picture'
 import type { Move } from '../draw/shuffle'
 import { shownPartsAt } from '../draw/shownParts'
 import { INK_STYLE } from '../lab/inkStyle'
+import PenShadingFill from './PenShadingFill.vue'
+import { usePenShading } from './penShadingPictures'
 import type { StepScene } from './stepScene'
 
 /** A scene at one moment, drawn from its baked art. */
 const props = defineProps<{ scene: StepScene; art: BakedPart[]; seconds: number; label: string }>()
+
+const shadings = usePenShading(
+  props.art.flatMap(({ strokes, body = [] }) => [...body, ...strokes.flatMap(({ shaded }) => shaded ?? [])]),
+)
 
 const frameId = useId()
 const clipId = `${frameId}-frame`
@@ -45,7 +51,7 @@ function paintFrame(context: CanvasRenderingContext2D, moves: Move[], strokes: B
 
 const shown = computed(() =>
   shownPartsAt(props.scene.parts, props.art, props.seconds).map((part) => {
-    const { name, strokes, moves, copies, pictureBox } = part
+    const { name, strokes, moves, body, copies, pictureBox } = part
     const colour = INK_STYLE[part.ink]
     const spots = (idOf: typeof strokeId, spotMoves: Move[]) =>
       spotMoves.map((move) => ({ href: `#${idOf(name, move.from)}`, transform: placement(move, strokes) }))
@@ -53,6 +59,7 @@ const shown = computed(() =>
       id: `${frameId}-${name}`,
       name,
       colour,
+      body,
       strokes,
       copies,
       picture: pictureBox && {
@@ -62,7 +69,7 @@ const shown = computed(() =>
       placed: spots(strokeId, moves),
       covered: spots(
         insideId,
-        moves.filter((move) => strokes[move.from]!.inside),
+        moves.filter(({ from }) => strokes[from]!.inside || strokes[from]!.shaded),
       ),
     }
   }),
@@ -91,15 +98,31 @@ const shown = computed(() =>
             :d="stroke.d"
           />
           <template v-for="(stroke, strokeIndex) in part.strokes" :key="strokeIndex">
-            <path v-if="stroke.inside" :id="insideId(part.name, strokeIndex)" :d="stroke.inside" />
+            <PenShadingFill
+              v-if="stroke.shaded"
+              :id="insideId(part.name, strokeIndex)"
+              :area="stroke.shaded"
+              :picture="shadings.get(stroke.shaded)"
+            />
+            <path
+              v-else-if="stroke.inside"
+              :id="insideId(part.name, strokeIndex)"
+              :d="stroke.inside"
+              :fill="INK_STYLE.paper"
+            />
           </template>
           <g :id="part.id" :fill="part.colour">
+            <PenShadingFill
+              v-for="(area, areaIndex) in part.body"
+              :key="`body-${areaIndex}`"
+              :area="area"
+              :picture="shadings.get(area)"
+            />
             <use
               v-for="(spot, spotIndex) in part.covered"
               :key="`inside-${spotIndex}`"
               :href="spot.href"
               :transform="spot.transform"
-              :fill="INK_STYLE.paper"
             />
             <use
               v-for="(spot, spotIndex) in part.placed"

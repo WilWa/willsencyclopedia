@@ -21,7 +21,7 @@ describe('Issue #32: outlines made at build time', () => {
     const drawing = emptyDrawing(['pencil'], 3, VIEW_BOX)
     drawing.parts[0]!.versions.forEach((version, i) => version.strokes.push(line(i)))
 
-    const [pencil] = bakeScene(drawing, [part('pencil')], 3, VIEW_BOX)
+    const [pencil] = bakeScene(drawing, [part('pencil', { neverStill: true })], 3, VIEW_BOX)
 
     expect(pencil!.frames).toHaveLength(3)
     expect(pencil!.strokes[0]!.d).toMatch(/^M /)
@@ -31,7 +31,7 @@ describe('Issue #32: outlines made at build time', () => {
     const drawing = emptyDrawing(['layers'], 3, VIEW_BOX)
     drawing.parts[0]!.versions[0]!.strokes.push(line(-10), line(0), line(10))
 
-    const [layers] = bakeScene(drawing, [part('layers')], 3, VIEW_BOX)
+    const [layers] = bakeScene(drawing, [part('layers', { neverStill: true })], 3, VIEW_BOX)
 
     expect(layers!.frames).toHaveLength(SHUFFLE_FRAMES)
   })
@@ -66,7 +66,7 @@ describe('Issue #32: outlines made at build time', () => {
     const drawing = emptyDrawing(['layers'], 3, VIEW_BOX)
     drawing.parts[0]!.versions[0]!.strokes.push(...drawn)
 
-    const [layers] = bakeScene(drawing, [part('layers', { rows })], 3, VIEW_BOX)
+    const [layers] = bakeScene(drawing, [part('layers', { rows, neverStill: true })], 3, VIEW_BOX)
 
     expect(applyMoves(drawn, layers!.frames[3]!)).toEqual(shuffledStrokes(filledRows(drawn, rows), 3))
   })
@@ -88,7 +88,7 @@ describe('Issue #34: carbon atoms cover the bonds', () => {
     drawing.parts[0]!.versions[0]!.strokes.push(letter, ring)
     drawing.parts[0]!.versions[1]!.strokes.push(ring, letter)
 
-    const [carbon] = bakeScene(drawing, [part('carbon', { coversBelow: true })], 3, VIEW_BOX)
+    const [carbon] = bakeScene(drawing, [part('carbon', { coversBelow: true, neverStill: true })], 3, VIEW_BOX)
 
     expect(carbon!.strokes.map((stroke) => stroke.inside !== undefined)).toEqual([false, true, true, false])
   })
