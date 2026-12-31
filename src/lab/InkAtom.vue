@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AtomDraft from './AtomDraft.vue'
-import { INK_STYLE } from './inkStyle'
+import { INK_STYLE, accentName } from './inkStyle'
 import { animate } from './orbit'
 
 // The hand-drawn wobble changes a few times a second, like redrawn animation frames, not every frame.
@@ -23,7 +23,7 @@ onBeforeUnmount(() => stop())
     class="ink"
     viewBox="-240 -180 480 360"
     role="img"
-    aria-label="An atom drawn in ink: blue electrons circling a nucleus"
+    :aria-label="`An atom drawn in ink: ${accentName} electrons circling a nucleus`"
   >
     <rect x="-240" y="-180" width="480" height="360" :fill="INK_STYLE.paper" />
     <AtomDraft :seconds="seconds" :boil-seed="1 + (Math.floor(seconds / BOIL_EVERY_SECONDS) % 3)" />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { INK_STYLE } from '../inkStyle'
+import { INK_STYLE, accentName } from '../inkStyle'
 import { configurationOf, electronsPerShell, subshellName, type Subshell } from './electronConfig'
 import SphereBohrPanel from './SphereBohrPanel.vue'
 import { ELEMENTS } from './elements'
@@ -271,7 +271,7 @@ watch(atomicNumber, () => {
   startStrobe()
   requestAnimationFrame(draw)
 })
-watch([sliced, fog, turn, highlight], () => requestAnimationFrame(draw))
+watch([sliced, fog, turn, highlight, accentName], () => requestAnimationFrame(draw))
 onMounted(() => {
   startStrobe()
   draw()

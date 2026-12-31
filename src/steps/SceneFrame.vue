@@ -56,7 +56,7 @@ const shown = computed(() =>
       strokes,
       copies,
       picture: pictureBox && {
-        href: pictureOf(moves, pictureBox, (context) => paintFrame(context, moves, strokes, colour)),
+        href: pictureOf(moves, colour, pictureBox, (context) => paintFrame(context, moves, strokes, colour)),
         box: pictureBox,
       },
       placed: spots(strokeId, moves),

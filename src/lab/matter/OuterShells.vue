@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { INK_STYLE } from '../inkStyle'
+import { INK_STYLE, accentName } from '../inkStyle'
 import { animate } from '../orbit'
 import SphereAtom from './SphereAtom.vue'
 import { element } from './shells'
@@ -31,7 +31,7 @@ const boilSeed = computed(() => 1 + (Math.floor(seconds.value / BOIL_EVERY_SECON
     class="draft"
     viewBox="-360 -150 720 300"
     role="img"
-    aria-label="Sodium, silicon and neon side by side, outer shells in blue"
+    :aria-label="`Sodium, silicon and neon side by side, outer shells in ${accentName}`"
   >
     <rect x="-360" y="-150" width="720" height="300" :fill="INK_STYLE.paper" />
     <g v-for="atom in ATOMS" :key="atom.atomicNumber" :transform="`translate(${atom.x} -15)`">

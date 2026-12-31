@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { INK_STYLE } from '../inkStyle'
+import { INK_STYLE, accentName } from '../inkStyle'
 import { animate } from '../orbit'
 import { wander } from './metals'
 import { NEIGHBOURS, atomsPerLooseElectron, outerCountInCrystal } from './silicon'
@@ -165,7 +165,7 @@ const fiveTrillion = Math.round(atomsPerLooseElectron() / 1e12)
       <g class="facts" :fill="INK_STYLE.ink" text-anchor="middle">
         <text x="0" y="110" class="headline">Silicon</text>
         <text x="0" y="136">Each atom holds {{ NEIGHBOURS }} neighbours, at the corners of a pyramid.</text>
-        <text x="0" y="156">Every bond (blue) is a shared pair of electrons.</text>
+        <text x="0" y="156">Every bond ({{ accentName }}) is a shared pair of electrons.</text>
       </g>
     </g>
 
@@ -218,7 +218,7 @@ const fiveTrillion = Math.round(atomsPerLooseElectron() / 1e12)
       </template>
       <g class="facts" :fill="INK_STYLE.ink" text-anchor="middle">
         <text x="0" y="86">4 own electrons + 4 shared = {{ outerCountInCrystal() }}: full, no loose ones.</text>
-        <text x="0" y="110">Warm, now and then one shakes loose (blue) and leaves a gap.</text>
+        <text x="0" y="110">Warm, now and then one shakes loose ({{ accentName }}) and leaves a gap.</text>
         <text x="0" y="130">Really about 1 per {{ fiveTrillion }} trillion atoms (drawn far more often).</text>
         <text x="0" y="150">Copper has 1 per atom.</text>
         <text x="0" y="172" class="total" :fill="INK_STYLE.accent">
