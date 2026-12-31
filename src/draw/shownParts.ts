@@ -1,5 +1,6 @@
 import type { BakedPart, BakedStroke } from './bake'
 import type { ViewBox } from './drawing'
+import type { ShadedArea } from './penShading'
 import { copiesAt, type Ink, type Placement, type ScenePart } from './scene'
 import type { Move } from './shuffle'
 
@@ -15,8 +16,7 @@ export interface ShownPart {
   ink: Ink
   strokes: BakedStroke[]
   moves: Move[]
-  body: string[]
-  hasBody: boolean
+  body: ShadedArea[]
   copies: Placement[]
   /** Set when there are so many copies that the part should be painted once, in this box, and stamped. */
   pictureBox?: ViewBox
@@ -37,7 +37,6 @@ export function shownPartsAt(parts: ScenePart[], art: BakedPart[], seconds: numb
         strokes: baked.strokes,
         moves: baked.frames[wobble % baked.frames.length]!,
         body: baked.body ?? [],
-        hasBody: part.body !== undefined,
         copies,
         pictureBox: copies.length > MANY_COPIES ? part.traceViewBox : undefined,
       },

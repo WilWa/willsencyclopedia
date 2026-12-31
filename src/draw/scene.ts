@@ -1,4 +1,5 @@
 import type { ViewBox, Version } from './drawing'
+import type { PenShading } from './penShading'
 
 export type Ink = 'ink' | 'accent'
 
@@ -9,8 +10,11 @@ export interface Placement {
   opacity?: number
 }
 
-/** What a still part's lines enclose: the loop some of them make, joined in order, or all that lies below one. */
-export type BodyArea = { around: number[] } | { below: number }
+/**
+ * What a still part's lines enclose, and its shading: the loop some of them make, joined in order, or all that lies
+ * below one. A loop can start at a line that crosses it.
+ */
+export type BodyArea = ({ around: number[]; from?: number } | { below: number }) & { shading: PenShading }
 
 /** A drawable thing in a scene, and where each copy of it sits at a given time. */
 export interface ScenePart {
@@ -28,8 +32,10 @@ export interface ScenePart {
   coversBelow?: boolean
   /** Never at rest at the size shown, such as an atom. Only these parts wobble. */
   neverStill?: boolean
-  /** The shade that sets a thing apart from a mark: inside each take's biggest stroke, or areas between its lines. */
-  body?: 'inside' | BodyArea[]
+  /** The shading that sets a thing apart from a mark: inside each take's biggest stroke, or areas between its lines. */
+  body?: { inside: PenShading } | BodyArea[]
+  /** How many of the drawn lines to show, when shading replaces the ones after them. */
+  linesShown?: number
 }
 
 /**

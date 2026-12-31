@@ -15,7 +15,6 @@ export const accentName = ref<AccentName>(DEFAULT_ACCENT)
 /** The site's drawing colours. Every visual reads them from here; the accent only ever marks what to look at. */
 export const INK_STYLE = {
   paper: '#f8f6f0',
-  body: '#e2dfd7',
   ink: '#2a2622',
   get accent() {
     return ACCENTS[accentName.value]

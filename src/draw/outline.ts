@@ -1,5 +1,6 @@
 import { getStroke } from 'perfect-freehand'
 import type { Stroke } from './drawing'
+import { outlinePath } from './path'
 
 export const PEN_SIZE = 2.5
 
@@ -27,12 +28,6 @@ export function strokeOutline(stroke: Stroke, size = PEN_SIZE): number[][] {
     size: PEN_SIZE,
   })
   return outline.map(([x = 0, y = 0]) => [x * scale, y * scale])
-}
-
-export function outlinePath(outline: number[][]): string {
-  if (outline.length === 0) return ''
-  const [first, ...rest] = outline.map(([x = 0, y = 0]) => `${x.toFixed(2)} ${y.toFixed(2)}`)
-  return `M ${first} L ${rest.join(' ')} Z`
 }
 
 const spanOf = (stroke: Stroke): number => {

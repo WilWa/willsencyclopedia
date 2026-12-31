@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Point, Stroke } from './drawing'
-import { PEN_SIZE, outlinePath, strokeOutline } from './outline'
+import { PEN_SIZE, strokeOutline } from './outline'
+import { outlinePath } from './path'
 
 const horizontalStroke = (pressure: number) => ({
   points: Array.from({ length: 20 }, (_, index): Point => [index * 5, 0, pressure, index * 16]),

@@ -5,10 +5,16 @@ import { pictureOf } from '../draw/picture'
 import type { Move } from '../draw/shuffle'
 import { shownPartsAt } from '../draw/shownParts'
 import { INK_STYLE } from '../lab/inkStyle'
+import PenShadingFill from './PenShadingFill.vue'
+import { usePenShading } from './penShadingPictures'
 import type { StepScene } from './stepScene'
 
 /** A scene at one moment, drawn from its baked art. */
 const props = defineProps<{ scene: StepScene; art: BakedPart[]; seconds: number; label: string }>()
+
+const shadings = usePenShading(
+  props.art.flatMap(({ strokes, body = [] }) => [...body, ...strokes.flatMap(({ shaded }) => shaded ?? [])]),
+)
 
 const frameId = useId()
 const clipId = `${frameId}-frame`
@@ -25,13 +31,7 @@ function placement(move: Move, strokes: BakedStroke[]): string {
   return `translate(${move.x} ${move.y})${move.turned ? ' rotate(180)' : ''} translate(${-x} ${-y})`
 }
 
-function paintFrame(
-  context: CanvasRenderingContext2D,
-  moves: Move[],
-  strokes: BakedStroke[],
-  ink: string,
-  inside: string,
-): void {
+function paintFrame(context: CanvasRenderingContext2D, moves: Move[], strokes: BakedStroke[], ink: string): void {
   const paintEach = (shapeOf: (stroke: BakedStroke) => string | undefined, colour: string) =>
     moves.forEach((move) => {
       const stroke = strokes[move.from]!
@@ -45,7 +45,7 @@ function paintFrame(
       context.fill(new Path2D(shape))
       context.restore()
     })
-  paintEach((stroke) => stroke.inside, inside)
+  paintEach((stroke) => stroke.inside, INK_STYLE.paper)
   paintEach((stroke) => stroke.d, ink)
 }
 
@@ -53,25 +53,23 @@ const shown = computed(() =>
   shownPartsAt(props.scene.parts, props.art, props.seconds).map((part) => {
     const { name, strokes, moves, body, copies, pictureBox } = part
     const colour = INK_STYLE[part.ink]
-    const inside = part.hasBody ? INK_STYLE.body : INK_STYLE.paper
     const spots = (idOf: typeof strokeId, spotMoves: Move[]) =>
       spotMoves.map((move) => ({ href: `#${idOf(name, move.from)}`, transform: placement(move, strokes) }))
     return {
       id: `${frameId}-${name}`,
       name,
       colour,
-      inside,
       body,
       strokes,
       copies,
       picture: pictureBox && {
-        href: pictureOf(moves, colour, pictureBox, (context) => paintFrame(context, moves, strokes, colour, inside)),
+        href: pictureOf(moves, colour, pictureBox, (context) => paintFrame(context, moves, strokes, colour)),
         box: pictureBox,
       },
       placed: spots(strokeId, moves),
       covered: spots(
         insideId,
-        moves.filter((move) => strokes[move.from]!.inside),
+        moves.filter(({ from }) => strokes[from]!.inside || strokes[from]!.shaded),
       ),
     }
   }),
@@ -100,16 +98,31 @@ const shown = computed(() =>
             :d="stroke.d"
           />
           <template v-for="(stroke, strokeIndex) in part.strokes" :key="strokeIndex">
-            <path v-if="stroke.inside" :id="insideId(part.name, strokeIndex)" :d="stroke.inside" />
+            <PenShadingFill
+              v-if="stroke.shaded"
+              :id="insideId(part.name, strokeIndex)"
+              :area="stroke.shaded"
+              :picture="shadings.get(stroke.shaded)"
+            />
+            <path
+              v-else-if="stroke.inside"
+              :id="insideId(part.name, strokeIndex)"
+              :d="stroke.inside"
+              :fill="INK_STYLE.paper"
+            />
           </template>
           <g :id="part.id" :fill="part.colour">
-            <path v-for="(d, areaIndex) in part.body" :key="`body-${areaIndex}`" :d="d" :fill="INK_STYLE.body" />
+            <PenShadingFill
+              v-for="(area, areaIndex) in part.body"
+              :key="`body-${areaIndex}`"
+              :area="area"
+              :picture="shadings.get(area)"
+            />
             <use
               v-for="(spot, spotIndex) in part.covered"
               :key="`inside-${spotIndex}`"
               :href="spot.href"
               :transform="spot.transform"
-              :fill="part.inside"
             />
             <use
               v-for="(spot, spotIndex) in part.placed"
