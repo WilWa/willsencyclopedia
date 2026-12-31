@@ -9,6 +9,9 @@ export interface Placement {
   opacity?: number
 }
 
+/** What a still part's lines enclose: the loop some of them make, joined in order, or all that lies below one. */
+export type BodyArea = { around: number[] } | { below: number }
+
 /** A drawable thing in a scene, and where each copy of it sits at a given time. */
 export interface ScenePart {
   name: string
@@ -23,6 +26,10 @@ export interface ScenePart {
   rows?: number[]
   /** Hides what is drawn under it inside its biggest stroke, such as a drawn circle over lines. */
   coversBelow?: boolean
+  /** Never at rest at the size shown, such as an atom. Only these parts wobble. */
+  neverStill?: boolean
+  /** The shade that sets a thing apart from a mark: inside each take's biggest stroke, or areas between its lines. */
+  body?: 'inside' | BodyArea[]
 }
 
 /**

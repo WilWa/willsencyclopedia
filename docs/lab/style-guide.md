@@ -10,7 +10,7 @@ import { BOIL_EVERY_SECONDS } from '../../src/draw/shownParts'
 import ColourSwatches from '../../src/lab/guide/ColourSwatches.vue'
 import DraftToFinal from '../../src/lab/guide/DraftToFinal.vue'
 import LineSample from '../../src/lab/guide/LineSample.vue'
-import WobbleSample from '../../src/lab/guide/WobbleSample.vue'
+import ThingsAndMarks from '../../src/lab/guide/ThingsAndMarks.vue'
 import SceneFrame from '../../src/steps/SceneFrame.vue'
 import ZoomScaleBar from '../../src/steps/ZoomScaleBar.vue'
 import { ZOOM_STEP } from '../../src/steps/zoomStep'
@@ -37,14 +37,15 @@ Rules for every picture: the drafts made in code, and the finals drawn by hand f
 
 <LineSample />
 
-## Wobble
+## Things and marks
 
-- Moving lines change every {{ BOIL_EVERY_SECONDS }} seconds, like redrawn animation frames.
-- Only moving parts wobble. Still parts stay still.
+- A thing, like a pencil or an atom, has a body: a light shade inside its outline.
+- A mark, like an arrow, a shell line or a scale bar, is ours, not a thing. It stays bare.
+- Only what never stops moving wobbles: atoms, protons, neutrons and electrons. Its lines change every {{ BOIL_EVERY_SECONDS }} seconds, like redrawn animation frames.
+- What counts is the size shown. A pencil's atoms never rest, but the pencil does.
+- Sliding isn't wobbling. The pencil moves across the paper with steady lines.
 
-<WobbleSample :art="art" />
-
-Not in the player yet: it wobbles every part while a scene plays. Step 2 brings the switch.
+<ThingsAndMarks :art="art" />
 
 ## Motion
 
@@ -74,7 +75,7 @@ Not in the player yet: it wobbles every part while a scene plays. Step 2 brings 
 ## From draft to final
 
 1. The draft sets the composition, the timing and what moves.
-2. Each part is traced by hand once, or two or three times for a richer wobble.
+2. Each part is traced by hand once. A part that wobbles is traced two or three times.
 3. Code turns the lines into clean outlines, copies the parts and moves them.
 
 <DraftToFinal :art="art" />

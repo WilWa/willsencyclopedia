@@ -3,10 +3,11 @@ import { computed } from 'vue'
 import { INK_STYLE } from '../inkStyle'
 import { contrastOf } from './contrast'
 
-const { paper, ink } = INK_STYLE
+const { paper, body, ink } = INK_STYLE
 const onPaper = (colour: string) => `${contrastOf(colour, paper).toFixed(1)}:1 on paper`
 const swatches = computed(() => [
   { name: 'Paper', colour: paper, text: ink, note: 'the background' },
+  { name: 'Body', colour: body, text: ink, note: 'inside a thing' },
   { name: 'Ink', colour: ink, text: paper, note: onPaper(ink) },
   { name: 'Accent', colour: INK_STYLE.accent, text: paper, note: onPaper(INK_STYLE.accent) },
 ])

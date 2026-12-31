@@ -1,4 +1,5 @@
 import { drawnTakes, fitToParts, type Drawing, type ViewBox } from './drawing'
+import { bodyPath } from './body'
 import { PEN_SIZE, biggestStroke, insidePath, strokePath } from './outline'
 import { penScaleOf, type ScenePart } from './scene'
 import { middleOfStroke, rowMoves, shuffleMoves, thenMove, unmoved, applyMoves, type Move } from './shuffle'
@@ -9,7 +10,7 @@ export const SHUFFLE_FRAMES = 8
 /** A drawn stroke, outlined, and where its middle was drawn. */
 export interface BakedStroke {
   d: string
-  /** The area the stroke goes around, painted in paper colour under the part, for a part that covers what is below. */
+  /** The area the stroke goes around, painted under the part: its body, or paper to hide what is below. */
   inside?: string
   x: number
   y: number
@@ -23,6 +24,8 @@ export interface BakedPart {
   name: string
   strokes: BakedStroke[]
   frames: Move[][]
+  /** The areas between a still part's lines, painted under them. */
+  body?: string[]
 }
 
 /** The drawing outlined ahead of time, so a page only has to show it. */
@@ -40,9 +43,12 @@ export function bakeScene(
   return parts.map((part, index) => {
     const saved = fitted.parts[index]!
     const pen = PEN_SIZE * penScaleOf(part, sceneViewBox)
-    const takes = saved.versions.map((version) => version.strokes).filter((strokes) => strokes.length > 0)
+    const drawn = saved.versions.map((version) => version.strokes).filter((strokes) => strokes.length > 0)
+    const takes = part.neverStill ? drawn : drawn.slice(0, 1)
     const strokes = takes.flat()
-    const covers = new Set(part.coversBelow ? takes.flatMap((take) => biggestStroke(take) ?? []) : [])
+    const covers = new Set(
+      part.coversBelow || part.body === 'inside' ? takes.flatMap((take) => biggestStroke(take) ?? []) : [],
+    )
     const firsts = takes.map((_, take) => takes.slice(0, take).flat().length)
     const placed = (take: number): Move[] => {
       const own = takes[take]!
@@ -50,7 +56,7 @@ export function bakeScene(
       return moves.map((move) => ({ ...move, from: move.from + firsts[take]! }))
     }
     const frames =
-      drawnTakes(saved) === 1
+      part.neverStill && drawnTakes(saved) === 1
         ? Array.from({ length: SHUFFLE_FRAMES }, (_, frame) => {
             const rows = placed(0)
             return thenMove(rows, shuffleMoves(applyMoves(strokes, rows), frame))
@@ -64,6 +70,9 @@ export function bakeScene(
         ...middleOfStroke(stroke),
       })),
       frames,
+      ...(Array.isArray(part.body) && {
+        body: part.body.flatMap((area) => bodyPath(area, strokes, sceneViewBox) ?? []),
+      }),
     }
   })
 }

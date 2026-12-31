@@ -15,6 +15,8 @@ export interface ShownPart {
   ink: Ink
   strokes: BakedStroke[]
   moves: Move[]
+  body: string[]
+  hasBody: boolean
   copies: Placement[]
   /** Set when there are so many copies that the part should be painted once, in this box, and stamped. */
   pictureBox?: ViewBox
@@ -34,6 +36,8 @@ export function shownPartsAt(parts: ScenePart[], art: BakedPart[], seconds: numb
         ink: part.ink,
         strokes: baked.strokes,
         moves: baked.frames[wobble % baked.frames.length]!,
+        body: baked.body ?? [],
+        hasBody: part.body !== undefined,
         copies,
         pictureBox: copies.length > MANY_COPIES ? part.traceViewBox : undefined,
       },

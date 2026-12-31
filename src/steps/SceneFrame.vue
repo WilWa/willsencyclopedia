@@ -25,7 +25,13 @@ function placement(move: Move, strokes: BakedStroke[]): string {
   return `translate(${move.x} ${move.y})${move.turned ? ' rotate(180)' : ''} translate(${-x} ${-y})`
 }
 
-function paintFrame(context: CanvasRenderingContext2D, moves: Move[], strokes: BakedStroke[], ink: string): void {
+function paintFrame(
+  context: CanvasRenderingContext2D,
+  moves: Move[],
+  strokes: BakedStroke[],
+  ink: string,
+  inside: string,
+): void {
   const paintEach = (shapeOf: (stroke: BakedStroke) => string | undefined, colour: string) =>
     moves.forEach((move) => {
       const stroke = strokes[move.from]!
@@ -39,24 +45,27 @@ function paintFrame(context: CanvasRenderingContext2D, moves: Move[], strokes: B
       context.fill(new Path2D(shape))
       context.restore()
     })
-  paintEach((stroke) => stroke.inside, INK_STYLE.paper)
+  paintEach((stroke) => stroke.inside, inside)
   paintEach((stroke) => stroke.d, ink)
 }
 
 const shown = computed(() =>
   shownPartsAt(props.scene.parts, props.art, props.seconds).map((part) => {
-    const { name, strokes, moves, copies, pictureBox } = part
+    const { name, strokes, moves, body, copies, pictureBox } = part
     const colour = INK_STYLE[part.ink]
+    const inside = part.hasBody ? INK_STYLE.body : INK_STYLE.paper
     const spots = (idOf: typeof strokeId, spotMoves: Move[]) =>
       spotMoves.map((move) => ({ href: `#${idOf(name, move.from)}`, transform: placement(move, strokes) }))
     return {
       id: `${frameId}-${name}`,
       name,
       colour,
+      inside,
+      body,
       strokes,
       copies,
       picture: pictureBox && {
-        href: pictureOf(moves, colour, pictureBox, (context) => paintFrame(context, moves, strokes, colour)),
+        href: pictureOf(moves, colour, pictureBox, (context) => paintFrame(context, moves, strokes, colour, inside)),
         box: pictureBox,
       },
       placed: spots(strokeId, moves),
@@ -94,12 +103,13 @@ const shown = computed(() =>
             <path v-if="stroke.inside" :id="insideId(part.name, strokeIndex)" :d="stroke.inside" />
           </template>
           <g :id="part.id" :fill="part.colour">
+            <path v-for="(d, areaIndex) in part.body" :key="`body-${areaIndex}`" :d="d" :fill="INK_STYLE.body" />
             <use
               v-for="(spot, spotIndex) in part.covered"
               :key="`inside-${spotIndex}`"
               :href="spot.href"
               :transform="spot.transform"
-              :fill="INK_STYLE.paper"
+              :fill="part.inside"
             />
             <use
               v-for="(spot, spotIndex) in part.placed"

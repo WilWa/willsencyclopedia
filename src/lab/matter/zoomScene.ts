@@ -159,29 +159,47 @@ function slidingPencil(): ScenePart {
   const pencil = stepPart('pencil', '1 mm: pencil tip (slides across the paper)', 0)
   return {
     ...pencil,
+    body: [{ around: [2, 1, 0] }],
     placementsAt: (seconds) =>
       pencil.placementsAt(seconds).map((spot) => ({ ...spot, x: spot.x + pencilShiftAt(seconds) })),
   }
 }
 
+// Each fibre is drawn as two lines, its upper and lower edge.
+const FIBRE_EDGES = [
+  [0, 1],
+  [2, 3],
+  [4, 5],
+  [6, 7],
+  [8, 9],
+]
+
 export const ZOOM_PARTS: ScenePart[] = [
-  stepPart('paper', '1 mm: the paper', 0),
+  { ...stepPart('paper', '1 mm: the paper', 0), body: [{ below: 0 }] },
   slidingPencil(),
-  stepPart('fibres', '100 µm: paper fibres', 1),
+  { ...stepPart('fibres', '100 µm: paper fibres', 1), body: FIBRE_EDGES.map((around) => ({ around })) },
   stepPart('smear', '100 µm: graphite smear (shade over the fibres)', 1),
-  stepPart('flake', '10 µm: one flake', 2),
-  stepPart('edge', '1 µm: the flake’s edge', 3),
+  { ...stepPart('flake', '10 µm: one flake', 2), body: [{ around: [1, 0] }] },
+  { ...stepPart('edge', '1 µm: the flake’s edge', 3), body: [{ below: 0 }] },
   { ...stepPart('layers', '100 nm: layers like pages (drawn lines repeat down the rows)', 4), rows: fineLayers },
-  stepPart('atom', '10 nm: one atom (copied into the rows)', 5, atomRows, closeUp(ATOM_DOT_RADIUS)),
-  stepPart(
-    'fork',
-    '1 nm: three bonds from one corner (copied onto every other corner)',
-    6,
-    forkCorners,
-    closeUp(FORK_TRACE_RADIUS),
-  ),
+  {
+    ...stepPart('atom', '10 nm: one atom (copied into the rows)', 5, atomRows, closeUp(ATOM_DOT_RADIUS)),
+    neverStill: true,
+  },
+  {
+    ...stepPart(
+      'fork',
+      '1 nm: three bonds from one corner (copied onto every other corner)',
+      6,
+      forkCorners,
+      closeUp(FORK_TRACE_RADIUS),
+    ),
+    neverStill: true,
+  },
   {
     ...stepPart('carbon', '1 nm: one carbon atom (copied onto each corner)', 6, lattice, closeUp(CARBON_RADIUS)),
     coversBelow: true,
+    neverStill: true,
+    body: 'inside',
   },
 ]
