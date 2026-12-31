@@ -1,8 +1,5 @@
 ---
-layout: page
-sidebar: false
-aside: false
-navbar: false
+layout: false
 title: 'Draw'
 ---
 
