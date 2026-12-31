@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxOf, darknessOf, penStrokes, type PenShading, type PenStroke, type Spot } from './penShading'
+import { RHYTHM, boxOf, darknessOf, penStrokes, type PenShading, type PenStroke, type Spot } from './penShading'
 
 const SQUARE: Spot[] = [
   [0, 0],
@@ -45,6 +45,20 @@ describe('Issue #78: things are shaded with pen strokes', () => {
       expect(x + y).toBeGreaterThanOrEqual(100)
       expect(Math.hypot(x - 50, y - 50)).toBeGreaterThanOrEqual(25)
     })
+  })
+
+  it('penStrokes_FirstLayer_LeansAndCurvesInAWCWRhythm', () => {
+    const level: PenShading = { ...EVEN, angle: 0, lightest: 0.4, darkest: 0.4 }
+    const kindOf = ({ from, bend, to }: PenStroke) => {
+      const leaning = Math.atan2(to[1] - from[1], to[0] - from[0])
+      if (Math.abs(bend[1] - (from[1] + to[1]) / 2) > 1) return 'C'
+      return leaning > 0 ? '/' : '\\'
+    }
+
+    const strokes = penStrokes({ loop: SQUARE, shading: level }).map(kindOf).join('')
+
+    expect(RHYTHM.map((kind) => ({ forward: '/', back: '\\', curved: 'C' })[kind]).join('')).toBe('/\\/\\C/\\/\\')
+    expect(strokes).toContain('/\\/\\C/\\/\\')
   })
 
   it('darknessOf_Underside_FollowsABentShape', () => {

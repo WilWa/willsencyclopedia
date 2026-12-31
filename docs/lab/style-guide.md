@@ -55,6 +55,7 @@ Rules for every picture: the drafts made in code, and the finals drawn by hand f
 - Darker means more strokes, not a different ink. Graphite is the darkest.
 - The strokes follow the thing: along a pencil, across a fiber.
 - Lighter where something has to stand out, like graphite on paper fibers.
+- The strokes have a rhythm, W C W: four lean back and forth, one curves, four lean again. Subtle, and never real letters.
 - Code draws the strokes, inside an outline drawn by hand.
 
 <PenShadingSample />
