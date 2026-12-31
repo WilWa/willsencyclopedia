@@ -314,7 +314,7 @@ onBeforeUnmount(() => {
           {{ scenePart.label }}
         </option>
       </select>
-      <div class="row" role="group" aria-label="Take (draw 2–3 for the wobble)">
+      <div class="row" role="group" :aria-label="`Take (${scene.takesHint ?? 'draw 2–3 for the wobble'})`">
         <button
           v-for="(version, index) in drawing.parts[partIndex]?.versions ?? []"
           :key="index"
